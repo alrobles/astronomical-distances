@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escala angular, cono 1/r² y teorema de Liouville · Distancias astronómicas</title>
+<meta name="description" content="Comparador a escala angular exacta del disco solar desde Mercurio hasta Plutón, divergencia de fotones 1/r² y experimento interactivo sobre radiancia superficial constante.">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { overflow: hidden; }
+  .split-stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: 1.15fr 1fr;
+  }
+  .pane {
+    position: relative;
+    min-height: 0;
+    border-bottom: 1px solid var(--line2);
+    background: var(--space);
+  }
+  .pane:last-child { border-bottom: 0; }
+  .pane canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .pane-label {
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    background: rgba(5, 7, 11, 0.78);
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--hair);
+    pointer-events: none;
+  }
+  .pane-label b { color: var(--fg); }
+  .quiz-box {
+    background: #121926;
+    border: 1px solid rgba(77, 171, 247, 0.4);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin: 10px 0;
+    font-size: 13px;
+  }
+  .quiz-box h3 {
+    font-family: var(--sans);
+    font-size: 13.5px;
+    margin: 0 0 6px;
+    color: var(--blue);
+  }
+  .quiz-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 7px;
+  }
+  .quiz-opts button { text-align: left; font-size: 12.5px; padding: 6px 9px; }
+  .quiz-opts button.correct { border-color: var(--green); background: rgba(105, 219, 124, 0.14); color: #fff; }
+  .quiz-opts button.wrong { border-color: var(--red); background: rgba(255, 107, 107, 0.12); }
+
+  table.scale-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  table.scale-tbl th, table.scale-tbl td {
+    padding: 4px 5px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  table.scale-tbl th:first-child, table.scale-tbl td:first-child {
+    text-align: left;
+    font-family: var(--sans);
+  }
+  table.scale-tbl th { color: var(--muted); font-weight: 600; }
+  table.scale-tbl tr.active-row { background: rgba(240, 192, 0, 0.14); color: var(--gold); }
+  @media (max-width: 960px) {
+    body { overflow: auto; }
+    .split-stage { grid-template-rows: 300px 270px; }
+  }
+</style>
+</head>
+<body class="auto-stage">
+<header class="sim-head">
+  <div class="sim-toprow">
+    <h1>Escala angular y ley 1/<i>r</i>² <span>¿por qué se encoge el Sol pero cada punto resuelto conserva su brillo?</span></h1>
+    <p class="alt-nav">
+      <a href="index.html">← portada</a> ·
+      <a href="cielo.html">cielo y atmósfera</a> ·
+      <a href="escala.html" class="cur" aria-current="page">escala angular y 1/r²</a> ·
+      <a href="mercurio.html">doble amanecer (Mercurio)</a> ·
+      <a href="renders.html">renders KU HPC →</a>
+    </p>
+  </div>
+</header>
+
+<main class="sim-grid">
+  <section class="sim-stage">
+    <div class="toolbar">
+      <label for="slDistLog" style="color:var(--muted)">Distancia <i>r</i> (escala log):</label>
+      <input type="range" id="slDistLog" min="-0.52" max="1.70" step="0.005" value="0" style="max-width:220px">
+      <b class="num" id="lblDistAU" style="color:var(--gold)">1,00 au (Tierra)</b>
+      <div class="seg" role="group" aria-label="Zoom de la galería angular">
+        <button type="button" class="zoom-btn on" data-z="1">1× real</button>
+        <button type="button" class="zoom-btn" data-z="6">6× (gigantes)</button>
+        <button type="button" class="zoom-btn" data-z="24">24× (Plutón)</button>
+      </div>
+      <button type="button" id="btnPulse" class="primary">⚡ Lanzar pulso de luz (<i>c</i>)</button>
+    </div>
+
+    <div class="split-stage">
+      <div class="pane">
+        <canvas id="disksCanvas" aria-label="Comparación a escala angular exacta del disco solar desde Mercurio hasta Plutón"></canvas>
+        <div class="pane-label"><b>Galería angular exacta</b> · mismo filtro solar neutro en todos los discos (<span id="lblZoomInfo">campo vertical 2,2°</span>)</div>
+      </div>
+      <div class="pane">
+        <canvas id="coneCanvas" aria-label="Cono geométrico 1/r² de fotones y pulso de luz viajando a velocidad c"></canvas>
+        <div class="pane-label"><b>Cono de fotones 1/<i>r</i>² y viaje de la luz</b> · la misma energía se reparte sobre un área proporcional a <i>r</i>²</div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="sim-side">
+    <h2>El experimento del telescopio y la tarjeta</h2>
+    <div class="quiz-box">
+      <h3>Reto conceptual: de 1 au a 2 au en el vacío</h3>
+      <p style="margin:0;color:#c9d1d9">Alejas tu nave de <b>1,00 au</b> a <b>2,00 au</b> en el vacío, manteniendo fijo el aumento del telescopio (el disco sigue resuelto) y una tarjeta gris perpendicular al Sol. ¿Qué medidor cae a la cuarta parte?</p>
+      <div class="quiz-opts" id="quizOpts">
+        <button type="button" data-ans="a">A) Tanto el brillo superficial del centro del Sol como la tarjeta caen a 1/4.</button>
+        <button type="button" data-ans="b">B) La irradiancia en la tarjeta cae a 1/4, pero la radiancia central del disco resuelto NO cambia.</button>
+        <button type="button" data-ans="c">C) Ninguno cambia en el vacío porque no hay atmósfera que absorba.</button>
+      </div>
+      <p id="quizFeedback" class="note" style="margin:7px 0 0" aria-live="polite"></p>
+    </div>
+
+    <div class="kv"><span>Distancia seleccionada (<i>r</i>)</span><b id="kvR">1,000 au</b></div>
+    <div class="kv"><span>Diámetro angular <i>θ</i><sub>☉</sub> = 2 arcsin(<i>R</i><sub>☉</sub>/<i>r</i>)</span><b id="kvTh">31,99'</b></div>
+    <div class="kv"><span>Radiancia central resuelta <i>I</i><sub>☉,c</sub> (550 nm)</span><b id="kvIc">constante</b></div>
+    <div class="kv"><span>Irradiancia en tarjeta normal <i>F</i><sub>⊥</sub>(<i>r</i>)</span><b id="kvFp">1361 W/m²</b></div>
+    <div class="kv"><span>Tiempo de luz desde la fotosfera</span><b id="kvLt">8 min 19 s</b></div>
+
+    <h2>Tabla de escala en el Sistema Solar</h2>
+    <table class="scale-tbl" aria-label="Magnitudes solares por planeta">
+      <thead>
+        <tr><th>Mundo</th><th><i>r</i> (au)</th><th><i>θ</i><sub>☉</sub></th><th><i>F</i> (W/m²)</th><th>Luz</th></tr>
+      </thead>
+      <tbody id="scaleTableBody"></tbody>
+    </table>
+
+    <div class="explain">
+      <h2>Por qué ocurre esto</h2>
+      <p><b>Área aparente frente a brillo por estereorradián:</b> un detector que mira un trocito resuelto del centro solar recoge menos fotones desde 2 au (caen como 1/<i>r</i>²), pero ese mismo píxel abarca en la fotosfera un parche de área 4 veces mayor (crece como <i>r</i>²). Ambos factores se cancelan exactamente: <i>I</i><sub>☉</sub> es invariante.</p>
+      <p><b>Cuándo deja de verse igual:</b> en cuanto el disco solar se vuelve más pequeño que la resolución angular de tu ojo (~1', a partir de Urano y Neptuno), el ojo ya no resuelve la superficie del disco y solo percibe el flujo total integrado <i>F</i> = ∫<i>I</i> d<i>Ω</i> ∝ 1/<i>r</i>²: una estrella puntual deslumbrante.</p>
+    </div>
+  </aside>
+</main>
+
+<script src="js/astro.js"></script>
+<script src="js/escala.js"></script>
+</body>
+</html>

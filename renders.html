@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renders volumétricos en KU HPC vs Ray-tracer WebGL2 · Distancias astronómicas</title>
+<meta name="description" content="Comparativa interactiva entre animaciones Monte Carlo path-tracing renderizadas con Blender 4.2.7 Cycles en GPUs NVIDIA de KU HPC y el ray-tracer físico WebGL2 en tiempo real.">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { min-height: 100%; height: auto; }
+  .hpc-main {
+    max-width: 1220px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 20px 18px 48px;
+  }
+  .compare-card {
+    background: var(--surface-2);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 24px;
+  }
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .media-box {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #05070b;
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .media-box video, .media-box canvas, .media-box img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+  .media-tag {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(5, 7, 11, 0.84);
+    border: 1px solid var(--hair);
+    color: #fff;
+    pointer-events: none;
+  }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+    gap: 16px;
+    margin-top: 14px;
+  }
+  .gcard {
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .gcard.active { border-color: var(--gold); }
+  .gcard-media {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #05070b;
+    border-bottom: 1px solid var(--line);
+  }
+  .gcard-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .gcard-body {
+    padding: 13px 15px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+  .gcard-body h3 {
+    font-family: var(--serif);
+    font-size: 16.5px;
+    margin: 0;
+  }
+  .gcard-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+  .gcard-body p {
+    margin: 0;
+    font-size: 13.2px;
+    color: var(--muted);
+    line-height: 1.48;
+  }
+  .gcard-actions {
+    margin-top: auto;
+    padding-top: 8px;
+    display: flex;
+    gap: 8px;
+  }
+  @media (max-width: 860px) {
+    .compare-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="sim-head">
+  <div class="sim-toprow">
+    <h1>Laboratorio KU HPC · Cycles vs WebGL2 <span>path-tracing Monte Carlo multirrebote frente a órdenes sucesivos en tiempo real</span></h1>
+    <p class="alt-nav">
+      <a href="index.html">← portada</a> ·
+      <a href="cielo.html">cielo y atmósfera</a> ·
+      <a href="escala.html">escala angular y 1/r²</a> ·
+      <a href="mercurio.html">doble amanecer (Mercurio)</a> ·
+      <a href="renders.html" class="cur" aria-current="page">renders KU HPC</a>
+    </p>
+  </div>
+</header>
+
+<main class="hpc-main">
+  <section class="compare-card" aria-label="Comparador lado a lado entre Blender Cycles y WebGL2">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <h2 style="font-family:var(--serif);margin:0;font-size:20px" id="cmpTitle">Marte · Polvo de hematita y atardecer azul</h2>
+        <p class="note" style="margin:3px 0 0" id="cmpSubtitle">Selecciona cualquier escena inferior para comparar la animación offline de Blender 4.2.7 Cycles (partición GPU sixhour de KU HPC) con el ray-tracer en vivo del navegador.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button type="button" id="btnToggleVideo" class="primary">▶ Reproducir animación HPC</button>
+        <a id="lnkOpenLive" class="button" href="cielo.html#mars" style="background:#21262d;border:1px solid var(--line2);padding:5px 11px;border-radius:6px;color:var(--fg);font-size:13px">Abrir en simulador interactivo →</a>
+      </div>
+    </div>
+
+    <div class="compare-grid">
+      <div>
+        <div class="media-box">
+          <video id="hpcVideo" loop muted playsinline preload="none" poster="assets/renders/mars.png" aria-label="Animación volumétrica renderizada en Blender 4.2.7 Cycles sobre KU HPC">
+            <source id="srcWebm" src="assets/renders/mars.webm" type="video/webm">
+            <source id="srcMp4" src="assets/renders/mars.mp4" type="video/mp4">
+          </video>
+          <span class="media-tag">Blender 4.2.7 Cycles · Monte Carlo (KU HPC sixhour)</span>
+        </div>
+        <p class="note" id="hpcTechMeta" style="margin:7px 2px 0">—</p>
+      </div>
+
+      <div>
+        <div class="media-box">
+          <canvas id="liveCmpCanvas" aria-label="Escena equivalente renderizada en vivo en tu navegador con el shader WebGL2"></canvas>
+          <span class="media-tag">Navegador en vivo · WebGL2 GLSL + SOS (0 librerías)</span>
+        </div>
+        <div class="ctl-row" style="margin:7px 2px 0">
+          <label for="slCmpElev">Mover Sol en vivo:</label>
+          <input type="range" id="slCmpElev" min="-2" max="45" step="0.1" value="2.2">
+          <b class="num" id="valCmpElev">2,2°</b>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Galería de escenas renderizadas en el clúster KU HPC">
+    <h2 style="font-family:var(--serif);margin:0 0 6px;font-size:21px">Las siete escenas volumétricas de referencia</h2>
+    <p class="note" style="margin:0">Cada escena se generó de forma procedimental con <code>hpc/blender_sky_worker.py</code> en nodos GPU NVIDIA de la partición <code>sixhour</code> de KU HPC: lámpara solar con diámetro angular real <code>2·arcsin(R☉/r)</code>, cáscara atmosférica parabólica, tres cierres monocromáticos <code>Volume Scatter</code> para conservar la anisotropía cromática <i>g</i>(λ) y cierre <code>Volume Absorption</code> calibrado con <code>1 − Color</code>. Los valores de EV indicados corresponden a la cámara de cada escena (no son comparables fotométricamente sin compensar 2<sup>EV</sup>).</p>
+    <div class="gallery-grid" id="hpcGallery"></div>
+  </section>
+</main>
+
+<script src="js/astro.js"></script>
+<script src="js/atmosphere.js"></script>
+<script src="js/raytracer.js"></script>
+<script src="js/renders.js"></script>
+</body>
+</html>

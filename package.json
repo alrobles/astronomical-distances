@@ -1,0 +1,10 @@
+{
+  "name": "astronomical-distances",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Visualización física realista del Sol y del cielo desde los mundos del Sistema Solar — ray-tracing en JavaScript puro y renders Cycles en KU HPC",
+  "scripts": {
+    "test": "node tests/check.js"
+  },
+  "license": "MIT"
+}

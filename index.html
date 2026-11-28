@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El mismo Sol, trece cielos distintos · Simulaciones reales de distancias astronómicas</title>
+<meta name="description" content="Cuatro simuladores interactivos en español construidos sobre astrofísica y transferencia radiativa real: el Sol y el cielo en 13 escenarios desde Mercurio hasta Plutón, ley 1/r², resonancia 3:2 y renders Cycles en KU HPC. Sin librerías.">
+<meta name="theme-color" content="#05070b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="El mismo Sol, trece cielos distintos">
+<meta property="og:description" content="Cómo se ven realmente el Sol y el cielo desde cada mundo del Sistema Solar: ray-tracing en JavaScript puro + renders volumétricos Cycles en KU HPC.">
+<meta property="og:locale" content="es_ES">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305070b'/%3E%3Ccircle cx='16' cy='16' r='6.2' fill='%23f0c000'/%3E%3Ccircle cx='16' cy='16' r='11.5' fill='none' stroke='%234dabf7' stroke-width='1.3' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='27.5' cy='16' r='2' fill='%234dabf7'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --space:#05070b;
+    --bg:#0d1117;
+    --surface:#0d1117;
+    --surface-2:#111823;
+    --line:#21262d;
+    --line2:#30363d;
+    --hair:rgba(161,185,211,.13);
+    --fg:#e6edf3;
+    --muted:#9aa4b0;
+    --dim:#7f8896;
+    --gold:#f0c000;
+    --blue:#4dabf7;
+    --orange:#ff922b;
+    --red:#ff6b6b;
+    --green:#69db7c;
+    --link:#58a6ff;
+    --glow-d:rgba(77,171,247,.16);
+    --glow-o:rgba(255,146,43,.15);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --serif:ui-serif,"Iowan Old Style",Charter,"Palatino Linotype",Palatino,Georgia,serif;
+    --radius:16px;
+    --pill:9999px;
+    --t-fast:.15s ease;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scrollbar-color:#3d444d var(--space);scrollbar-width:thin}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{
+    margin:0;background:var(--space);color:var(--fg);font-family:var(--sans);
+    font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--link);text-decoration:none;text-underline-offset:3px}
+  a:hover{text-decoration:underline}
+  h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+  p{text-wrap:pretty}
+  .card-body h3,.card-tag,.act-sub,.band-head p{font-family:var(--sans)}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+  ::selection{background:#f0c00040;color:#fff}
+  .skip{position:absolute;left:-9999px;top:0;background:var(--gold);color:#000;padding:10px 14px;z-index:100;font-weight:600}
+  .skip:focus{left:8px;top:8px}
+
+  header.top{
+    position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;
+    padding:10px 20px;background:rgba(5,7,11,.78);backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--fg)}
+  .brand:hover{text-decoration:none}
+  .brand b{font-family:var(--serif);font-size:17px;font-weight:600;white-space:nowrap}
+  .brand em{font-style:normal;color:var(--gold)}
+  .brand span{font-weight:400;color:var(--dim);font-size:12px;white-space:nowrap;display:none}
+  @media (min-width:660px){.brand span{display:inline}}
+  .chip{
+    font-family:var(--mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--dim);border:1px solid var(--hair);border-radius:var(--pill);padding:4px 10px;white-space:nowrap;
+  }
+  @media (max-width:780px){.chip{display:none}}
+  nav.top-nav{margin-left:auto;display:flex;align-items:center;gap:2px;font-size:13.5px;flex-wrap:wrap}
+  nav.top-nav a{color:var(--muted);padding:7px 12px;border-radius:var(--pill);white-space:nowrap;transition:color var(--t-fast),background var(--t-fast)}
+  nav.top-nav a:hover{color:var(--fg);background:rgba(255,255,255,.06);text-decoration:none}
+  nav.top-nav a.gh{color:var(--fg);border:1px solid var(--line2);margin-left:8px}
+
+  .hero{
+    position:relative;min-height:min(88svh,750px);display:grid;place-items:center;
+    padding:54px 20px 64px;overflow:hidden;text-align:center;
+  }
+  .hero::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(1.4px 1.4px at 14% 20%,#ffffff8c,transparent 55%),
+      radial-gradient(1.3px 1.3px at 29% 68%,#ffffff6b,transparent 55%),
+      radial-gradient(1.6px 1.6px at 44% 24%,#ffffffa3,transparent 55%),
+      radial-gradient(1.5px 1.5px at 71% 19%,#ffffffe0,transparent 55%),
+      radial-gradient(1.4px 1.4px at 86% 58%,#ffffff73,transparent 55%),
+      radial-gradient(960px 500px at 50% 10%,#f0c00018,transparent 70%),
+      radial-gradient(760px 420px at 80% 84%,#1f6feb1c,transparent 70%);
+  }
+  #heroSkyPreview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.88}
+  .hero-scrim{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(920px,100%);height:min(540px,80svh);
+    background:radial-gradient(closest-side,rgba(5,7,11,.74),rgba(5,7,11,.32) 62%,transparent 100%);
+    pointer-events:none;z-index:1;
+  }
+  .hero-inner{position:relative;max-width:830px;z-index:2}
+  h1{font-size:clamp(2.3rem,6.2vw,3.95rem);line-height:1.06;margin:0 0 18px;letter-spacing:-.022em}
+  h1 em{font-style:normal;color:var(--gold)}
+  .lede{font-size:clamp(1rem,2.3vw,1.17rem);color:#c3ccd6;max-width:670px;margin:0 auto 14px}
+  .lede b{color:#fff;font-weight:600}
+  .orblabel{
+    font-family:var(--mono);font-size:12.5px;color:var(--muted);min-height:1.6em;
+    margin:0 auto 26px;font-variant-numeric:tabular-nums;
+  }
+  .orblabel b{color:var(--gold);font-weight:600}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:var(--pill);
+    font-weight:600;font-size:15px;border:1px solid transparent;
+    transition:transform var(--t-fast),background var(--t-fast),border-color var(--t-fast);
+  }
+  .btn:hover{text-decoration:none;transform:translateY(-2px)}
+  .btn-primary{background:var(--fg);color:#05070b}
+  .btn-primary:hover{background:#fff}
+  .btn-ghost{background:rgba(255,255,255,.04);border-color:var(--line2);color:var(--fg)}
+  .btn-ghost:hover{background:rgba(255,255,255,.08)}
+
+  section.band{padding:82px 20px;max-width:1180px;margin:0 auto;scroll-margin-top:64px}
+  .band-head{max-width:65ch;margin-bottom:48px}
+  h2{font-size:clamp(1.65rem,3.5vw,2.3rem);line-height:1.14;margin:0 0 14px}
+  .band-head p{color:var(--muted);margin:0;font-size:1.02rem}
+  .band-head p b{color:#dbe3ea}
+
+  .timeline{position:relative}
+  .act{position:relative;display:grid;gap:22px;grid-template-columns:1fr}
+  @media (min-width:900px){
+    .act{grid-template-columns:204px 1fr;gap:34px}
+    .timeline::before{
+      content:"";position:absolute;left:204px;top:6px;bottom:6px;width:1px;
+      background:linear-gradient(180deg,transparent,var(--line2) 8%,var(--line2) 92%,transparent);
+    }
+    .act-rail::after{
+      content:"";position:absolute;right:0;top:11px;width:9px;height:9px;border-radius:50%;
+      background:var(--space);border:2px solid var(--gold);transform:translateX(50%);z-index:2;
+    }
+  }
+  .act + .act{margin-top:50px}
+  .act-rail{position:relative}
+  .act-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 5px}
+  .act-num{font-size:11.5px;font-weight:600;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+  .act-title{font-size:1.18rem;font-weight:600;margin:0}
+  .act-sub{font-size:13px;color:var(--dim);margin:0;line-height:1.5}
+  .cards{display:grid;gap:18px;grid-template-columns:1fr}
+  @media (min-width:700px){.cards{grid-template-columns:repeat(2,1fr)}}
+
+  .card{
+    display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--hair);
+    border-radius:var(--radius);overflow:hidden;color:var(--fg);position:relative;
+    transition:transform .24s ease,border-color .24s ease,background .24s ease;
+  }
+  .card:hover{transform:translateY(-4px);border-color:rgba(161,185,211,.28);background:var(--surface-2);text-decoration:none}
+  @media (min-width:900px){
+    .card.lead{grid-column:1/-1;flex-direction:row}
+    .card.lead .art{flex:0 0 46%;aspect-ratio:auto;border-bottom:0;border-right:1px solid var(--hair)}
+    .card.lead .card-body{padding:26px 28px;justify-content:center;gap:9px}
+  }
+  .art{
+    position:relative;aspect-ratio:16/10;background:#090d14;
+    border-bottom:1px solid var(--line);overflow:hidden;display:block;padding:10px 12px 28px;
+  }
+  .art svg,.art canvas,.art img{width:100%;height:100%;display:block;object-fit:cover;border-radius:6px}
+  .art .hint{
+    position:absolute;left:14px;bottom:8px;right:14px;font-family:var(--mono);font-size:11px;
+    color:#aab4bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .card-body{padding:16px 17px 17px;display:flex;flex-direction:column;flex:1;gap:7px}
+  .card-tag{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .card-body h3{margin:0;font-size:1.15rem;font-weight:700;line-height:1.25}
+  .card-body p{margin:0;font-size:14.2px;color:var(--muted);line-height:1.55}
+  .card-body p b{color:#dbe3ea}
+  .card-go{margin-top:auto;padding-top:10px;font-size:13.5px;font-weight:600;color:var(--link)}
+
+  .evidence{margin:0;border-top:1px solid var(--hair)}
+  .evidence > div{
+    display:grid;grid-template-columns:1fr auto;gap:6px 26px;align-items:baseline;
+    padding:18px 4px;border-bottom:1px solid var(--hair);
+  }
+  .evidence dt{font-size:15.4px;color:#dbe3ea;font-weight:550}
+  .evidence dt span{display:block;font-size:13.5px;color:var(--muted);font-weight:400;margin-top:4px;max-width:62ch}
+  .evidence dd{margin:0;font-family:var(--mono);font-size:1.45rem;color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums}
+
+  .truth{
+    margin-top:32px;background:var(--surface);border:1px solid var(--hair);
+    border-radius:var(--radius);padding:22px 24px;
+  }
+  .truth h3{margin:0 0 10px;font-size:1.05rem;font-family:var(--sans)}
+  .truth ul{margin:0;padding-left:20px;color:var(--muted);font-size:14.2px}
+  .truth li{margin:6px 0}
+  .truth li b{color:#dbe3ea}
+
+  .routes{display:grid;gap:16px;grid-template-columns:1fr}
+  @media (min-width:820px){.routes{grid-template-columns:repeat(3,1fr)}}
+  .route{background:var(--surface);border:1px solid var(--hair);border-radius:var(--radius);padding:18px 19px;display:flex;flex-direction:column;gap:9px}
+  .route .rt{align-self:flex-start;font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--muted);border:1px solid var(--hair);border-radius:var(--pill);padding:3px 10px}
+  .route h3{margin:0;font-size:1.06rem;font-family:var(--sans)}
+  .route p,.route ol{margin:0;font-size:14px;color:var(--muted)}
+  .route ol{padding-left:19px;margin-top:4px}
+  .route .go{margin-top:auto;padding-top:10px;font-size:13.5px;font-weight:600}
+
+  footer.foot{border-top:1px solid var(--line);padding:34px 20px 44px;color:var(--dim);font-size:13.5px}
+  .foot-in{max-width:1180px;margin:0 auto;display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center}
+  .foot-in p{margin:0}
+  .foot-in nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+  .foot-in a{color:var(--muted)}
+</style>
+</head>
+<body>
+<a class="skip" href="#cadena">Saltar al contenido</a>
+
+<header class="top">
+  <a class="brand" href="#top">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="5.6" fill="#f0c000"/>
+      <circle cx="16" cy="16" r="11.5" fill="none" stroke="#4dabf7" stroke-width="1.4" stroke-dasharray="3 2.5"/>
+      <circle cx="27.5" cy="16" r="2.2" fill="#4dabf7"/>
+    </svg>
+    <b>El mismo Sol, <em>trece cielos</em></b>
+    <span>distancias astronómicas y transferencia radiativa</span>
+  </a>
+  <span class="chip" title="HTML, CSS y JavaScript puro sin dependencias externas">sin librerías</span>
+  <nav class="top-nav" aria-label="Navegación principal">
+    <a href="#cadena">Las vistas</a>
+    <a href="#ciencia">La física</a>
+    <a href="#rutas">Por dónde empezar</a>
+    <a class="gh" href="https://github.com/alrobles/astronomical-distances" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <canvas id="heroSkyPreview" aria-hidden="true"></canvas>
+    <div class="hero-scrim" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <h1>El mismo Sol,<br><em>trece cielos distintos</em></h1>
+      <p class="lede">Un único astro visto desde <b>0,31 hasta 49 unidades astronómicas</b>. Explora con ecuaciones reales cómo cambian su tamaño angular, la energía que llega al suelo, el color del cielo y hasta el sentido en que amanece.</p>
+      <p class="orblabel" id="heroLabel">Calculando escala solar…</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="cielo.html">Abrir el simulador de cielo →</a>
+        <a class="btn btn-ghost" href="#cadena">Explorar los 4 actos</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="band" id="cadena" tabindex="-1">
+    <div class="band-head">
+      <h2>De la fotometría en vacío a las atmósferas planetarias, en cuatro actos</h2>
+      <p>Cada vista resuelve una parte del mismo problema físico usando exactamente las mismas constantes IAU y el mismo motor numérico, sin trucos artísticos que violen la conservación de la energía.</p>
+    </div>
+
+    <div class="timeline">
+      <!-- ACTO 1 -->
+      <div class="act">
+        <div class="act-rail">
+          <p class="act-head"><span class="act-num">Acto 1</span><span class="act-title">El cielo en tiempo real</span></p>
+          <p class="act-sub">Ray-tracing esférico en WebGL2 + órdenes múltiples de dispersión sobre trece entornos del Sistema Solar.</p>
+        </div>
+        <div class="cards">
+          <a class="card lead" href="cielo.html">
+            <span class="art">
+              <canvas id="miniSkyCard" aria-hidden="true"></canvas>
+              <span class="hint">Tierra, Marte (ocaso azul), Venus (0/55/72 km), Saturno, Neptuno y Plutón</span>
+            </span>
+            <span class="card-body">
+              <span class="card-tag">Simulador principal · 13 escenarios</span>
+              <h3>El Sol y la atmósfera desde cada mundo</h3>
+              <p>Gira la cámara, cambia la elevación del Sol y pasa del perihelio al afelio. Incluye <b>lupa telescópica con filtro solar</b>, <b>tarjeta gris lambertiana (18 %)</b>, fotómetro puntual en W·m⁻²·sr⁻¹ y pantalla partida con la Tierra.</p>
+              <span class="card-go">Entrar al observatorio planetario →</span>
+            </span>
+          </a>
+        </div>
+      </div>
+
+      <!-- ACTO 2 -->
+      <div class="act">
+        <div class="act-rail">
+          <p class="act-head"><span class="act-num">Acto 2</span><span class="act-title">La trampa del brillo</span></p>
+          <p class="act-sub">Por qué el suelo de Plutón recibe 1 550 veces menos luz que la Tierra, pero cada trozo resuelto del Sol brilla igual.</p>
+        </div>
+        <div class="cards">
+          <a class="card lead" href="escala.html">
+            <span class="art">
+              <svg viewBox="0 0 340 200" role="img" aria-label="Discos solares a escala angular real desde Mercurio en perihelio hasta Neptuno y Plutón, y cono 1 sobre r cuadrado">
+                <circle cx="62" cy="88" r="44" fill="#ffe08a" stroke="#d97706" stroke-width="2"/>
+                <circle cx="142" cy="88" r="20.5" fill="#ffe8a3" stroke="#d97706" stroke-width="1.4"/>
+                <circle cx="196" cy="88" r="13.5" fill="#ffe8a3"/>
+                <circle cx="238" cy="88" r="7.2" fill="#fff3bf"/>
+                <circle cx="274" cy="88" r="2.2" fill="#fff"/>
+                <circle cx="304" cy="88" r="1.1" fill="#fff"/>
+                <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#9aa4b0" text-anchor="middle">
+                  <text x="62" y="152" fill="#f0c000">Mercurio p.</text><text x="62" y="165">1,73°</text>
+                  <text x="142" y="152">Venus</text><text x="142" y="165">44,2'</text>
+                  <text x="196" y="152" fill="#4dabf7">Tierra</text><text x="196" y="165">32,0'</text>
+                  <text x="238" y="152">Marte</text><text x="238" y="165">21,0'</text>
+                  <text x="274" y="152">Saturno</text><text x="274" y="165">3,3'</text>
+                  <text x="304" y="152">Plutón</text><text x="304" y="165">0,81'</text>
+                </g>
+              </svg>
+              <span class="hint">Teorema de Liouville + cono de fotones 1/r² + viaje a velocidad c</span>
+            </span>
+            <span class="card-body">
+              <span class="card-tag">Fotometría · 0,31 au → 49,3 au</span>
+              <h3>Escala angular, cono 1/<i>r</i>² y pulso de luz</h3>
+              <p>Todos los discos solares dibujados a escala angular exacta (con zoom hasta 24×), cronómetro de propagación de la luz y el experimento interactivo del <b>telescopio frente a la tarjeta gris</b>.</p>
+              <span class="card-go">Probar el reto de 1 a 2 au →</span>
+            </span>
+          </a>
+        </div>
+      </div>
+
+      <!-- ACTO 3 -->
+      <div class="act">
+        <div class="act-rail">
+          <p class="act-head"><span class="act-num">Acto 3</span><span class="act-title">Cuando el Sol da marcha atrás</span></p>
+          <p class="act-sub">En Mercurio, la segunda ley de Kepler vence durante 8,11 días a la rotación del planeta.</p>
+        </div>
+        <div class="cards">
+          <a class="card lead" href="mercurio.html">
+            <span class="art">
+              <svg viewBox="0 0 340 200" role="img" aria-label="Curva de elevación del limbo solar en Mercurio cruzando el horizonte tres veces alrededor del perihelio">
+                <rect x="118" y="24" width="104" height="142" fill="#ff6b6b" opacity=".09"/>
+                <line x1="26" y1="112" x2="314" y2="112" stroke="#4dabf7" stroke-width="1.3" stroke-dasharray="5 3"/>
+                <path d="M28 156 C 78 128, 108 92, 134 94 C 158 96, 178 126, 204 124 C 232 122, 266 78, 312 42" fill="none" stroke="#f0c000" stroke-width="2.4"/>
+                <circle cx="116" cy="112" r="3.6" fill="#69db7c"/>
+                <circle cx="164" cy="112" r="3.6" fill="#ff6b6b"/>
+                <circle cx="221" cy="112" r="3.6" fill="#69db7c"/>
+                <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#9aa4b0">
+                  <text x="32" y="106" fill="#4dabf7">horizonte 0°</text>
+                  <text x="170" y="38" fill="#ff8787" text-anchor="middle">8,11 d retrógrados (ν̇ &gt; ω_rot)</text>
+                  <text x="170" y="180" text-anchor="middle">λ = 90,85° O: sale → se esconde → vuelve a salir</text>
+                </g>
+              </svg>
+              <span class="hint">El retroceso (1,11°) es menor que el diámetro solar (1,73°)</span>
+            </span>
+            <span class="card-body">
+              <span class="card-tag">Mecánica celeste · Resonancia 3:2</span>
+              <h3>El doble amanecer de Mercurio</h3>
+              <p>Integra la ecuación de Kepler en vivo y descubre por qué las bandas del <b>limbo superior (90,29°–91,41° O)</b> y del <b>limbo inferior (88,59°–89,70° O)</b> jamás se solapan.</p>
+              <span class="card-go">Ver el doble amanecer →</span>
+            </span>
+          </a>
+        </div>
+      </div>
+
+      <!-- ACTO 4 -->
+      <div class="act">
+        <div class="act-rail">
+          <p class="act-head"><span class="act-num">Acto 4</span><span class="act-title">Referencia Monte Carlo en supercomputador</span></p>
+          <p class="act-sub">Path-tracing volumétrico en Blender 4.2.7 Cycles sobre GPUs NVIDIA de KU HPC comparado con el navegador.</p>
+        </div>
+        <div class="cards">
+          <a class="card lead" href="renders.html">
+            <span class="art">
+              <img src="assets/renders/saturn.png" alt="Render volumétrico en Blender Cycles del cielo y los anillos de Saturno" loading="lazy">
+              <span class="hint">Blender 4.2.7 Cycles (KU HPC sixhour) frente a WebGL2 en vivo</span>
+            </span>
+            <span class="card-body">
+              <span class="card-tag">Cómputo HPC · Blender Cycles 4.2.7</span>
+              <h3>Renders y animaciones volumétricas en KU HPC</h3>
+              <p>Siete horizontes planetarios renderizados por trazado de caminos Monte Carlo en el clúster <code>kuhpc</code> y confrontados lado a lado con nuestro ray-tracer en JavaScript puro.</p>
+              <span class="card-go">Comparar renders HPC y tiempo real →</span>
+            </span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="ciencia">
+    <div class="band-head">
+      <h2>Física verificada, no trucos de ilustración</h2>
+      <p>Cada cambio en el repositorio ejecuta una batería automática en Node que comprueba la geometría orbital, la conservación de energía radiativa y la precisión en coma flotante de 32 bits.</p>
+    </div>
+
+    <dl class="evidence">
+      <div><dt>Escenarios planetarios y atmosféricos calibrados<span>Mercurio, Venus (0, 55 y 72 km), Tierra, Marte, Júpiter, Europa, Saturno, Titán, Urano, Neptuno y Plutón</span></dt><dd>13</dd></div>
+      <div><dt>Residuo máximo de conservación de energía (<i>R</i> + <i>T</i> + <i>A</i> = 1)<span>incluso en columnas conservativas extremas de espesor óptico τ = 32</span></dt><dd>&lt; 0,05 %</dd></div>
+      <div><dt>Comprobaciones automáticas de física y paridad GPU/CPU<span>ecuación de Kepler, cuerdas sub-píxel fuera de eje, atardecer azul marciano y anillos</span></dt><dd>38</dd></div>
+      <div><dt>Librerías externas en toda la web<span>HTML, CSS y JavaScript puros: funciona sin conexión y sin paso de compilación</span></dt><dd>0</dd></div>
+    </dl>
+
+    <div class="truth">
+      <h3>Y aquí es donde te digo lo que no es</h3>
+      <ul>
+        <li><b>Tres bandas espectrales representativas (650, 550 y 450 nm):</b> capturan con fidelidad la física de Rayleigh, el polvo marciano y la absorción de metano, pero son una aproximación tricromática frente a integrar decenas de bandas de alta resolución espectral con funciones CIE.</li>
+        <li><b>Horizonte geométrico sin refracción atmosférica:</b> los rayos de vista son rectos; en la superficie de Venus (92 bar de CO₂) la superrefracción real curva notablemente el horizonte aparente.</li>
+        <li><b>Exposiciones declaradas en la galería HPC:</b> cada escena de Blender Cycles indica su compensación EV para no mostrar pantallas negras en Plutón; para comparar brillos absolutos entre mundos usa el modo <b>Cámara fija (Tierra)</b> en <code>cielo.html</code>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" id="rutas">
+    <div class="band-head">
+      <h2>Tres rutas según el tiempo que tengas</h2>
+      <p>Puedes tocar todos los deslizadores sin fórmulas previas; cada simulador explica dentro qué ecuación gobierna lo que estás viendo.</p>
+    </div>
+    <div class="routes">
+      <div class="route">
+        <p class="rt">Ruta rápida · 4 min</p>
+        <h3>Quiero sentir el cambio de escala</h3>
+        <p>Del Sol colosal de Mercurio al alfiler azul cobalto de Neptuno.</p>
+        <ol>
+          <li><a href="cielo.html#mercury">Mercurio en perihelio</a></li>
+          <li><a href="cielo.html#mars">El atardecer azul de Marte</a></li>
+          <li><a href="cielo.html#neptune">Neptuno y Plutón</a></li>
+        </ol>
+        <p class="go"><a href="cielo.html#mercury">Empezar en Mercurio →</a></p>
+      </div>
+      <div class="route">
+        <p class="rt">Ruta conceptual · 10 min</p>
+        <h3>¿Por qué el brillo engaña a la intuición?</h3>
+        <p>Comprende la diferencia entre radiancia superficial, irradiancia 1/<i>r</i>² y dispersión múltiple.</p>
+        <ol>
+          <li><a href="escala.html">Reto del telescopio y la tarjeta gris</a></li>
+          <li><a href="cielo.html#venus_surface">Venus: 0 km, 55 km y 72 km</a></li>
+          <li><a href="renders.html">Monte Carlo HPC vs tiempo real</a></li>
+        </ol>
+        <p class="go"><a href="escala.html">Ir al experimento 1/r² →</a></p>
+      </div>
+      <div class="route">
+        <p class="rt">Ruta completa · 20 min</p>
+        <h3>Mecánica celeste y atmósferas comparadas</h3>
+        <p>Recorre los cuatro actos en orden y explora las bandas de longitud del doble amanecer.</p>
+        <ol>
+          <li><a href="escala.html">Geometría angular y tiempo de luz</a></li>
+          <li><a href="mercurio.html">Resonancia 3:2 de Mercurio</a></li>
+          <li><a href="cielo.html#saturn">Los trece cielos en vivo</a></li>
+          <li><a href="renders.html">Galería volumétrica KU HPC</a></li>
+        </ol>
+        <p class="go"><a href="mercurio.html">Ver la resonancia 3:2 →</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <p>© 2026 Ángel Luis Robles Fernández · licencia MIT</p>
+    <p>HTML, CSS y JavaScript puro, sin librerías externas · Renders offline en KU HPC (Blender 4.2.7 Cycles).</p>
+    <nav aria-label="Enlaces del pie">
+      <a href="https://alrobles.github.io/atomic-simulation/" rel="noopener">atomic-simulation (del átomo a la estrella)</a>
+      <a href="https://github.com/alrobles/astronomical-distances" target="_blank" rel="noopener">Código en GitHub</a>
+      <a href="cielo.html">Abrir simulador</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="js/astro.js"></script>
+<script src="js/atmosphere.js"></script>
+<script src="js/raytracer.js"></script>
+<script>
+(function () {
+  "use strict";
+  var Astro = window.Astro, RT = window.Raytracer;
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 1. Héroe: anillos orbitales y discos solares comparados cambiando suavemente de mundo
+  var heroCv = document.getElementById("heroSkyPreview");
+  var labelEl = document.getElementById("heroLabel");
+  var HERO_TOURS = [
+    { id: "mercury", r: 0.3075, elev: 8,  note: "perihelio 0,31 au · Sol de 1,73° (10,6× la energía terrestre)" },
+    { id: "earth",   r: 1.0000, elev: 20, note: "1,00 au · Sol de 32,0' · cielo azul de Rayleigh" },
+    { id: "mars",    r: 1.5237, elev: 2.2, note: "1,52 au · Sol de 21,0' · aureola azul del ocaso en polvo de hematita" },
+    { id: "saturn",  r: 9.5826, elev: 18, note: "9,58 au · Sol de 3,3' bajo el arco de los anillos A, B y C" },
+    { id: "neptune", r: 30.069, elev: 16, note: "30,1 au · Sol de 1,06' · absorción roja del metano (CH₄)" },
+    { id: "pluto",   r: 39.482, elev: 9,  note: "39,5 au · Sol de 0,81' · estrella cegadora (−18,8 mag) con cielo estrellado" }
+  ];
+  var hIdx = 2; // arranca en el atardecer azul marciano
+  if (heroCv && RT) {
+    var hRenderer = RT.createSkyRenderer(heroCv);
+    function paintHero() {
+      var item = HERO_TOURS[hIdx];
+      var w = Astro.getWorld(item.id);
+      hRenderer.render({
+        worldId: item.id,
+        rAU: item.r,
+        sunElevDeg: item.elev,
+        exposureMode: "adapted",
+        camPitchDeg: item.id === "saturn" ? 22 : 13,
+        fovYDeg: 52
+      });
+      if (labelEl) labelEl.innerHTML = "<b>" + w.name + "</b> — " + item.note;
+    }
+    paintHero();
+    window.addEventListener("resize", paintHero);
+    if (!reduce && hRenderer.mode === "webgl2") {
+      setInterval(function () {
+        if (document.hidden) return;
+        hIdx = (hIdx + 1) % HERO_TOURS.length;
+        paintHero();
+      }, 5200);
+    }
+  }
+
+  // 2. Mini-tarjeta en vivo del Acto 1 (vista partida Tierra vs Marte)
+  var miniCv = document.getElementById("miniSkyCard");
+  if (miniCv && RT) {
+    var mRenderer = RT.createSkyRenderer(miniCv);
+    var drawMini = function () {
+      mRenderer.render({
+        worldId: "mars",
+        sunElevDeg: 2.4,
+        exposureMode: "adapted",
+        splitEarth: true,
+        camPitchDeg: 11,
+        fovYDeg: 48
+      });
+    };
+    drawMini();
+    window.addEventListener("resize", drawMini);
+  }
+})();
+</script>
+</body>
+</html>

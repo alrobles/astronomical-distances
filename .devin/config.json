@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(**)",
+      "Exec(git status)",
+      "Exec(git diff*)",
+      "Exec(git log*)",
+      "Exec(git show*)",
+      "Exec(ls*)",
+      "Exec(find*)",
+      "Exec(pytest*)",
+      "Exec(python -m pytest*)",
+      "Exec(python3 -m pytest*)",
+      "Exec(ruff check*)",
+      "Exec(python-factory-gate*)"
+    ]
+  }
+}

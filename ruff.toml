@@ -1,0 +1,25 @@
+# alrobles Factory — Canonical Python Static Quality Gate ("CRAN Gate for Python")
+target-version = "py310"
+line-length = 108
+
+exclude = [
+  ".git",
+  ".venv",
+  "venv",
+  "build",
+  "dist",
+  "node_modules",
+  "vendor",
+  "third_party",
+]
+
+[lint]
+# E9/F: syntax & undefined names | B: bugbear | BLE001: blind except
+# S110/S112: try-except-pass / continue | C901: McCabe cyclomatic complexity
+select = ["E9", "F", "B", "BLE001", "C901", "S110", "S112"]
+
+[lint.mccabe]
+max-complexity = 18
+
+[lint.per-file-ignores]
+"tests/**" = ["C901"]

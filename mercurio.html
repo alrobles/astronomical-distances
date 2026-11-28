@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resonancia 3:2 y el doble amanecer de Mercurio · Distancias astronómicas</title>
+<meta name="description" content="Simulador kepleriano exacto de la resonancia espín-órbita 3:2 de Mercurio: retroceso aparente del Sol durante 8,11 días alrededor del perihelio y bandas de doble amanecer.">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { overflow: hidden; }
+  .merc-stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: 1.15fr 1fr;
+  }
+  .merc-top {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    min-height: 0;
+    border-bottom: 1px solid var(--line2);
+  }
+  .subpane {
+    position: relative;
+    min-height: 0;
+    background: var(--space);
+  }
+  .subpane + .subpane { border-left: 1px solid var(--line2); }
+  .subpane canvas { width: 100%; height: 100%; display: block; }
+  .sub-tag {
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    background: rgba(5, 7, 11, 0.8);
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--hair);
+    pointer-events: none;
+  }
+  .sub-tag b { color: var(--fg); }
+  .retro-badge {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 107, 107, 0.16);
+    border: 1px solid var(--red);
+    color: #ffc9c9;
+    pointer-events: none;
+  }
+  @media (max-width: 960px) {
+    body { overflow: auto; }
+    .merc-stage { grid-template-rows: auto 240px; }
+    .merc-top { grid-template-columns: 1fr; grid-template-rows: 260px 240px; }
+    .subpane + .subpane { border-left: 0; border-top: 1px solid var(--line2); }
+  }
+</style>
+</head>
+<body class="auto-stage">
+<header class="sim-head">
+  <div class="sim-toprow">
+    <h1>El doble amanecer de Mercurio <span>resonancia espín-órbita 3:2 y velocidad angular kepleriana</span></h1>
+    <p class="alt-nav">
+      <a href="index.html">← portada</a> ·
+      <a href="cielo.html">cielo y atmósfera</a> ·
+      <a href="escala.html">escala angular y 1/r²</a> ·
+      <a href="mercurio.html" class="cur" aria-current="page">doble amanecer (Mercurio)</a> ·
+      <a href="renders.html">renders KU HPC →</a>
+    </p>
+  </div>
+</header>
+
+<main class="sim-grid">
+  <section class="sim-stage">
+    <div class="toolbar">
+      <button type="button" id="btnPlay" class="primary">▶ Animar paso por el perihelio</button>
+      <button type="button" id="btnReset">↺ Ir a −10 d</button>
+      <label for="slTime" style="color:var(--muted)">Tiempo desde perihelio:</label>
+      <input type="range" id="slTime" min="-22" max="22" step="0.05" value="-9.5" style="max-width:190px">
+      <b class="num" id="lblTime" style="color:var(--gold);min-width:68px">−9,50 d</b>
+    </div>
+
+    <div class="merc-stage">
+      <div class="merc-top">
+        <div class="subpane">
+          <canvas id="horizonCv" aria-label="Vista del horizonte este de Mercurio mostrando el disco solar y sus tres puntos de referencia: limbo superior, centro y limbo inferior"></canvas>
+          <div class="sub-tag"><b>Horizonte Este en Mercurio</b> · <span id="lblLonBanner">λ = 90,85° O</span></div>
+          <div class="retro-badge" id="retroBadge" hidden>⟲ MOVIMIENTO RETRÓGRADO (ν̇ &gt; ω_rot)</div>
+        </div>
+        <div class="subpane">
+          <canvas id="orbitCv" aria-label="Órbita elíptica de Mercurio con excentricidad 0,2056 y zona retrógrada alrededor del perihelio"></canvas>
+          <div class="sub-tag"><b>Órbita kepleriana</b> · <i>e</i> = 0,2056 · arco rojo: ±25,44°</div>
+        </div>
+      </div>
+
+      <div class="subpane">
+        <canvas id="curveCv" aria-label="Curvas de elevación del limbo superior, centro y limbo inferior del Sol frente al tiempo"></canvas>
+        <div class="sub-tag"><b>Elevación solar frente al tiempo</b> · <span style="color:#ffd43b">― limbo superior</span> · <span style="color:#4dabf7">― centro</span> · <span style="color:#ff6b6b">― limbo inferior</span></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="sim-side">
+    <h2>Longitud del observador (ecuador)</h2>
+    <div class="ctl-row">
+      <label for="slLonW">Longitud Oeste</label>
+      <input type="range" id="slLonW" min="87.50" max="92.50" step="0.01" value="90.85">
+      <b class="num" id="valLonW" style="min-width:66px;text-align:right">90,85° O</b>
+    </div>
+    <div class="ctl-row" style="gap:5px;flex-wrap:wrap">
+      <button type="button" class="lon-preset on" data-lon="90.85" title="El borde superior del Sol asoma, se esconde por completo bajo el horizonte y vuelve a salir">Limbo sup. (90,85° O)</button>
+      <button type="button" class="lon-preset" data-lon="90.00" title="El centro geométrico del disco cruza el horizonte tres veces">Centro (90,00° O)</button>
+      <button type="button" class="lon-preset" data-lon="89.15" title="El disco entero despega del horizonte, vuelve a besarlo y despega definitivamente">Limbo inf. (89,15° O)</button>
+    </div>
+
+    <h2>Estado instantáneo</h2>
+    <div class="kv"><span>Distancia heliocéntrica (<i>r</i>)</span><b id="kvMercR">—</b></div>
+    <div class="kv"><span>Anomalía verdadera (<i>ν</i>)</span><b id="kvMercNu">—</b></div>
+    <div class="kv"><span>Velocidad orbital angular (<i>ν̇</i>)</span><b id="kvNuDot">—</b></div>
+    <div class="kv"><span>Velocidad de rotación 3:2 (<i>ω</i><sub>rot</sub>)</span><b id="kvOmegaRot">6,1385 °/d</b></div>
+    <div class="kv"><span>Elevación limbo superior / inferior</span><b id="kvLimbs">—</b></div>
+    <div class="kv"><span>Diámetro aparente del Sol</span><b id="kvMercDiam">—</b></div>
+
+    <div class="callout" id="mercBandInfo"></div>
+
+    <div class="explain">
+      <h2>La sutileza geométrica que casi nadie cuenta</h2>
+      <p><b>1. Por qué frena y retrocede el Sol:</b> Mercurio gira sobre su eje exactamente 3 veces cada 2 órbitas (<i>T</i><sub>rot</sub> = 58,65 d, <i>T</i><sub>orb</sub> = 87,97 d → <i>ω</i><sub>rot</sub> = 6,14 °/d constante). Pero por la segunda ley de Kepler, cerca del perihelio (0,3075 au) su velocidad angular orbital sube hasta <b><i>ν̇</i> = 6,35 °/d</b>, superando la rotación durante <b>8,11 días terrestres</b> (entre <i>ν</i> = −25,44° y +25,44°).</p>
+      <p><b>2. Retroceso menor que el propio Sol:</b> durante esos 8,11 días el centro del Sol retrocede hacia el Este solo <b>1,114°</b>, que es <b>menor que el diámetro angular del Sol en perihelio (1,73°)</b>. Por eso <i>no existe ninguna longitud</i> donde el disco entero salga libre del horizonte, se oculte entero y vuelva a salir entero: las bandas del limbo superior (90,29°–91,41° O) y del limbo inferior (88,59°–89,70° O) son disjuntas.</p>
+    </div>
+  </aside>
+</main>
+
+<script src="js/astro.js"></script>
+<script src="js/mercurio.js"></script>
+</body>
+</html>
