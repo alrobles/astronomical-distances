@@ -1,0 +1,275 @@
+{
+  "schema": "ADL2-v2.0",
+  "wavelength_grid_nm": {
+    "min": 380.0,
+    "max": 780.0,
+    "step": 10.0,
+    "count": 41
+  },
+  "observer": "CIE 1931 2-deg",
+  "world_map": {
+    "mercury": {
+      "profile": "mercury",
+      "obs_alt_km": 0.0017
+    },
+    "venus_surface": {
+      "profile": "venus_column",
+      "obs_alt_km": 0.0017
+    },
+    "venus_clouds": {
+      "profile": "venus_column",
+      "obs_alt_km": 55.0
+    },
+    "venus_top": {
+      "profile": "venus_column",
+      "obs_alt_km": 72.0
+    },
+    "earth": {
+      "profile": "earth",
+      "obs_alt_km": 0.0017
+    },
+    "mars": {
+      "profile": "mars",
+      "obs_alt_km": 0.0017
+    },
+    "jupiter": {
+      "profile": "jupiter",
+      "obs_alt_km": 0.002
+    },
+    "europa": {
+      "profile": "europa",
+      "obs_alt_km": 0.0017
+    },
+    "saturn": {
+      "profile": "saturn",
+      "obs_alt_km": 0.002
+    },
+    "titan": {
+      "profile": "titan",
+      "obs_alt_km": 0.0017
+    },
+    "uranus": {
+      "profile": "uranus",
+      "obs_alt_km": 0.002
+    },
+    "neptune": {
+      "profile": "neptune",
+      "obs_alt_km": 0.002
+    },
+    "pluto": {
+      "profile": "pluto",
+      "obs_alt_km": 0.0017
+    }
+  },
+  "profiles": [
+    {
+      "profile_id": "mercury",
+      "vacuum": true,
+      "dims": {
+        "nh": 2,
+        "nv_sky": 8,
+        "nv_gnd": 4,
+        "ns": 8,
+        "nphi": 4
+      },
+      "type1_file": "mercury_adl2.bin.gz",
+      "type1_raw_bytes": 6248,
+      "type1_gz_bytes": 338,
+      "type1_sha256": "5737b1abb457468b",
+      "type2_file": "mercury_spec32.bin.gz",
+      "type2_raw_bytes": 25840,
+      "type2_gz_bytes": 608,
+      "type2_sha256": "fb4916d8d4dcf6be"
+    },
+    {
+      "profile_id": "venus_column",
+      "vacuum": false,
+      "dims": {
+        "nh": 12,
+        "nv_sky": 20,
+        "nv_gnd": 12,
+        "ns": 20,
+        "nphi": 12
+      },
+      "type1_file": "venus_column_adl2.bin.gz",
+      "type1_raw_bytes": 380896,
+      "type1_gz_bytes": 76093,
+      "type1_sha256": "662529295d3084e7",
+      "type2_file": "venus_column_spec32.bin.gz",
+      "type2_raw_bytes": 494400,
+      "type2_gz_bytes": 23723,
+      "type2_sha256": "aa7c25ee7e900c12"
+    },
+    {
+      "profile_id": "earth",
+      "vacuum": false,
+      "dims": {
+        "nh": 12,
+        "nv_sky": 20,
+        "nv_gnd": 12,
+        "ns": 20,
+        "nphi": 12
+      },
+      "type1_file": "earth_adl2.bin.gz",
+      "type1_raw_bytes": 380896,
+      "type1_gz_bytes": 210981,
+      "type1_sha256": "f4a4d6eed89bdf45",
+      "type2_file": "earth_spec32.bin.gz",
+      "type2_raw_bytes": 494400,
+      "type2_gz_bytes": 207909,
+      "type2_sha256": "8cc48b49af4cc6cb"
+    },
+    {
+      "profile_id": "mars",
+      "vacuum": false,
+      "dims": {
+        "nh": 12,
+        "nv_sky": 20,
+        "nv_gnd": 12,
+        "ns": 20,
+        "nphi": 12
+      },
+      "type1_file": "mars_adl2.bin.gz",
+      "type1_raw_bytes": 380896,
+      "type1_gz_bytes": 270264,
+      "type1_sha256": "d8b43bca8cba2b51",
+      "type2_file": "mars_spec32.bin.gz",
+      "type2_raw_bytes": 494400,
+      "type2_gz_bytes": 216138,
+      "type2_sha256": "7e10c322f3d00956"
+    },
+    {
+      "profile_id": "jupiter",
+      "vacuum": false,
+      "dims": {
+        "nh": 12,
+        "nv_sky": 20,
+        "nv_gnd": 12,
+        "ns": 20,
+        "nphi": 12
+      },
+      "type1_file": "jupiter_adl2.bin.gz",
+      "type1_raw_bytes": 380896,
+      "type1_gz_bytes": 181591,
+      "type1_sha256": "783ae4e14e674f51",
+      "type2_file": "jupiter_spec32.bin.gz",
+      "type2_raw_bytes": 494400,
+      "type2_gz_bytes": 168657,
+      "type2_sha256": "25a81b9425274875"
+    },
+    {
+      "profile_id": "europa",
+      "vacuum": true,
+      "dims": {
+        "nh": 2,
+        "nv_sky": 8,
+        "nv_gnd": 4,
+        "ns": 8,
+        "nphi": 4
+      },
+      "type1_file": "europa_adl2.bin.gz",
+      "type1_raw_bytes": 6248,
+      "type1_gz_bytes": 337,
+      "type1_sha256": "cddc77d23a256fe9",
+      "type2_file": "europa_spec32.bin.gz",
+      "type2_raw_bytes": 25840,
+      "type2_gz_bytes": 607,
+      "type2_sha256": "d352dc472012f8df"
+    },
+    {
+      "profile_id": "saturn",
+      "vacuum": false,
+      "dims": {
+        "nh": 12,
+        "nv_sky": 20,
+        "nv_gnd": 12,
+        "ns": 20,
+        "nphi": 12
+      },
+      "type1_file": "saturn_adl2.bin.gz",
+      "type1_raw_bytes": 380896,
+      "type1_gz_bytes": 200116,
+      "type1_sha256": "0062646b405b02f8",
+      "type2_file": "saturn_spec32.bin.gz",
+      "type2_raw_bytes": 494400,
+      "type2_gz_bytes": 178992,
+      "type2_sha256": "5b7e737de3715fa2"
+    },
+    {
+      "profile_id": "titan",
+      "vacuum": false,
+      "dims": {
+        "nh": 12,
+        "nv_sky": 20,
+        "nv_gnd": 12,
+        "ns": 20,
+        "nphi": 12
+      },
+      "type1_file": "titan_adl2.bin.gz",
+      "type1_raw_bytes": 380896,
+      "type1_gz_bytes": 190497,
+      "type1_sha256": "3882c356281c25d6",
+      "type2_file": "titan_spec32.bin.gz",
+      "type2_raw_bytes": 494400,
+      "type2_gz_bytes": 101772,
+      "type2_sha256": "126b717222f237bd"
+    },
+    {
+      "profile_id": "uranus",
+      "vacuum": false,
+      "dims": {
+        "nh": 12,
+        "nv_sky": 20,
+        "nv_gnd": 12,
+        "ns": 20,
+        "nphi": 12
+      },
+      "type1_file": "uranus_adl2.bin.gz",
+      "type1_raw_bytes": 380896,
+      "type1_gz_bytes": 200689,
+      "type1_sha256": "c6719cd066120b3c",
+      "type2_file": "uranus_spec32.bin.gz",
+      "type2_raw_bytes": 494400,
+      "type2_gz_bytes": 199955,
+      "type2_sha256": "bfbcfa5dd0d079f5"
+    },
+    {
+      "profile_id": "neptune",
+      "vacuum": false,
+      "dims": {
+        "nh": 12,
+        "nv_sky": 20,
+        "nv_gnd": 12,
+        "ns": 20,
+        "nphi": 12
+      },
+      "type1_file": "neptune_adl2.bin.gz",
+      "type1_raw_bytes": 380896,
+      "type1_gz_bytes": 185446,
+      "type1_sha256": "d29df2fec1280da7",
+      "type2_file": "neptune_spec32.bin.gz",
+      "type2_raw_bytes": 494400,
+      "type2_gz_bytes": 202652,
+      "type2_sha256": "cb84a4acbece60f9"
+    },
+    {
+      "profile_id": "pluto",
+      "vacuum": false,
+      "dims": {
+        "nh": 12,
+        "nv_sky": 20,
+        "nv_gnd": 12,
+        "ns": 20,
+        "nphi": 12
+      },
+      "type1_file": "pluto_adl2.bin.gz",
+      "type1_raw_bytes": 380896,
+      "type1_gz_bytes": 209805,
+      "type1_sha256": "4b69bd2e9d88c7a1",
+      "type2_file": "pluto_spec32.bin.gz",
+      "type2_raw_bytes": 494400,
+      "type2_gz_bytes": 211955,
+      "type2_sha256": "77d6b25a744e2303"
+    }
+  ]
+}

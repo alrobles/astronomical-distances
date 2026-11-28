@@ -1,12 +1,16 @@
-// tests/check.js — Verificación exhaustiva de astrofísica, geometría sin cancelación,
-// paridad GPU float32 vs CPU float64 dentro y fuera de eje, cierre energético
-// independiente R + T + A + residuo = 1, activos KU HPC y regresiones de Rondas 1–3.
+// tests/check.js — Verificación exhaustiva v2.0 (incluidas puertas de regresión Ronda V2-3):
+// astrofísica IAU, geometría sin cancelación, paridad GPU float32 vs CPU float64, cierre
+// energético, base espectral ADL2 (escala radiométrica, nh*ns <= 256, teselas de Venus por
+// altitud), DEMs reales NASA PDS / USGS (cotas conservadoras de penumbra en Plutón, ocultación
+// en probePixel e idempotencia), panoramas 360° HDR Dual-WebP e higiene del repositorio.
 "use strict";
 
 var fs = require("fs");
 var path = require("path");
+var zlib = require("zlib");
 var Astro = require("../js/astro.js");
 var Atm = require("../js/atmosphere.js");
+var ADL = require("../js/adl_loader.js");
 var RT = require("../js/raytracer.js");
 
 var fail = 0, pass = 0;
@@ -17,6 +21,11 @@ function ok(cond, msg) {
 function near(a, b, tol) { return Math.abs(a - b) <= tol; }
 function rel(a, b) { return Math.abs(a - b) / Math.max(1e-30, Math.abs(b)); }
 
+function readGunzipArrayBuffer(filePath) {
+  var raw = zlib.gunzipSync(fs.readFileSync(filePath));
+  return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+}
+
 console.log("\n── 1. Fotometría solar, ley 1/r² e invariancia de radiancia superficial (Liouville) ──");
 {
   var g1 = Astro.solarGeometry(1.0);
@@ -26,6 +35,8 @@ console.log("\n── 1. Fotometría solar, ley 1/r² e invariancia de radiancia
   var gPlu = Astro.solarGeometry(39.482);
 
   ok(Astro.WORLDS.length === 13, "Catálogo completo: " + Astro.WORLDS.length + " escenarios planetarios (incluidos Venus 0/55/72 km, Europa y Titán)");
+  ok(Astro.WORLDS.every(function (w) { return w.station && w.station.profileId && w.station.pdsId; }),
+     "Los 13 escenarios incluyen metadatos de estación científica y procedencia abierta");
   ok(near(g1.thetaArcmin, 31.99, 0.15), "Tierra 1 au: θ_☉ = " + g1.thetaArcmin.toFixed(2) + "' (~32,0')");
   ok(near(gMerc.thetaDeg, 1.729, 0.015), "Mercurio perihelio (0,3075 au): θ_☉ = " + gMerc.thetaDeg.toFixed(3) + "° (~1,729°)");
   ok(near(gNep.thetaArcmin, 1.063, 0.02), "Neptuno (30,07 au): θ_☉ = " + gNep.thetaArcmin.toFixed(3) + "' (~1,06')");
@@ -51,10 +62,9 @@ console.log("\n── 2. Integrador sub-píxel y fuera de eje: paridad float64 (
   var sep = Astro.angularSeparation([0.0, 0.0, 1.0], [Math.sin(tiny), 0.0, Math.cos(tiny)]);
   ok(rel(sep, tiny) < 1e-7, "angularSeparation recupera 0,01\" con error relativo " + rel(sep, tiny).toExponential(2));
 
-  // Regresión Ronda 2 #1 + Ronda 3 (Devin): Plutón y Neptuno en precisión float32 (GPU) con cosPsi activo
   var gPluto = Astro.solarGeometry(39.482);
   var gNeptune = Astro.solarGeometry(30.069);
-  var pxHalf = 0.0006; // píxel de ~4.1' que contiene el Sol entero de Plutón (0.81') y Neptuno (1.06')
+  var pxHalf = 0.0006;
   var cpuPlu = Astro.integrateSolarPixelTangentRGB(-pxHalf, pxHalf, -pxHalf, pxHalf, 0.0, 0.0, gPluto, true);
   var gpuPlu = RT.integrateSolarPixelFloat32Sim(-pxHalf, pxHalf, -pxHalf, pxHalf, [0.0, 0.0, 1.0], gPluto.sinAlpha, gPluto.centralRadianceRGB, Astro.LIMB_U_RGB);
   var cpuNep = Astro.integrateSolarPixelTangentRGB(-pxHalf, pxHalf, -pxHalf, pxHalf, 0.0, 0.0, gNeptune, true);
@@ -65,7 +75,6 @@ console.log("\n── 2. Integrador sub-píxel y fuera de eje: paridad float64 (
   ok(gpuNep[0] > 0.0 && rel(gpuNep[0], cpuNep[0]) < 0.005,
      "Regresión float32 GPU en Neptuno: fotosfera viva (" + gpuNep[0].toFixed(0) + " vs CPU " + cpuNep[0].toFixed(0) + ", desvío " + (rel(gpuNep[0], cpuNep[0]) * 100).toFixed(3) + " %)");
 
-  // Regresión Ronda 2 #5 + Ronda 3: Sol fuera del eje óptico (su = 0.65, sv = 0.80) en Plutón conserva flujo en float64 y float32
   var offSu = 0.65, offSv = 0.80;
   var fovRad = 52.0 * Math.PI / 180.0;
   var stepU = 2.0 * Math.tan(0.5 * fovRad) / 960.0;
@@ -101,7 +110,6 @@ console.log("\n── 2. Integrador sub-píxel y fuera de eje: paridad float64 (
   ok(spreadF32 < 0.004 && rel(0.5 * (minF32 + maxF32), gPluto.bandIrradianceRGB[0]) < 0.004,
      "Plutón sub-píxel FUERA DE EJE float32 GPU (su=0,65, sv=0,80): variación = " + (spreadF32 * 100).toFixed(4) + " %, flujo = " + (0.5 * (minF32 + maxF32)).toFixed(4) + " W/m²");
 
-  // Regresión borde exterior de Mercurio en su = 1, sv = 0 (u ≈ 1.030483 dentro del disco proyectado)
   var gMercEdge = Astro.solarGeometry(0.3075);
   var edgeHit = Astro.integrateSolarPixelTangentRGB(1.0303, 1.0306, -0.0002, 0.0002, 1.0, 0.0, gMercEdge, false);
   ok(edgeHit[0] > 1e5, "Borde cónico proyectado en su=1 (Mercurio perihelio u=1,0305): detectado sin recorte prematuro");
@@ -189,7 +197,7 @@ console.log("\n── 5. Conservación física NO tautológica (τ = 32 conserva
     terrainType: "basalt", groundAlbedo: [0.0, 0.0, 0.0],
     layers: [{ kind: "slab", mode: "rayleigh", tau: [2.5, 2.5, 2.5], w0: [0.0, 0.0, 0.0], minKm: 0.0, maxKm: 60.0 }]
   };
-  var msAbs = Atm.solveMultipleScattering(pureAbsWorld, 1.0, 30.0, 0.0); // sin(30°) = 0.5 => exp(-2.5 / 0.5) = exp(-5)
+  var msAbs = Atm.solveMultipleScattering(pureAbsWorld, 1.0, 30.0, 0.0);
   var ebAbs = msAbs.energyBudgetRGB[0];
   var exactT = Math.exp(-5.0);
   ok(ebAbs.R === 0.0 && rel(ebAbs.T, exactT) < 1e-12 && rel(ebAbs.A, 1.0 - exactT) < 1e-12 && Math.abs(ebAbs.residual) < 1e-12,
@@ -244,7 +252,7 @@ console.log("\n── 6. Fenomenología planetaria real (Tierra, Marte atardecer
   var pV72 = RT.buildRenderPack(Astro.getWorld("venus_top"), { sunElevDeg: 55.0 });
   ok(Atm.horizonRidgeElevRad(v55, 0.0) < -1.0, "Venus 55 km: sin cresta opaca artificial en el interior de la nube");
   ok(pV72.ms.obsDirectIrrRGB[1] > pV55.ms.obsDirectIrrRGB[1] * 20.0 && pV55.ms.obsDiffuseIrrRGB[1] > pVenus.ms.obsDiffuseIrrRGB[1],
-     "Venus perfil vertical coherente: 0 km (difuso) < 55 km (intranube) < 72 km (cima despejada)");
+     "Venus columna vertical única coherente: 0 km (difuso) < 55 km (intranube) < 72 km (cima despejada)");
 
   var titan = Astro.getWorld("titan");
   var pTitan = RT.buildRenderPack(titan, { rAU: titan.aAU, sunElevDeg: 50.0 });
@@ -268,18 +276,178 @@ console.log("\n── 6. Fenomenología planetaria real (Tierra, Marte atardecer
   ok(ringHitsFront >= 3, "Saturno (28°N mirando al sur +Z): anillos visibles de frente (" + ringHitsFront + " elevaciones impactan A/Cassini/B/C)");
 }
 
-console.log("\n── 7. Activos volumétricos de KU HPC (Blender 4.2.7 Cycles) y manifiesto ──");
+console.log("\n── 7. Codificación HDR RGB9_E5, curvas AgX/PBR y penumbra solar finita f_u(q) (v2.0) ──");
+{
+  // Medio paso exacto del exponente compartido RGB9_E5 por canal (Ronda V2-3 Devin)
+  var samples = [[124.5, 62.1, 8.4], [0.00042, 0.0019, 0.0088], [14200.0, 9100.0, 3200.0]];
+  var allHalfStep = samples.every(function (v) {
+    var u32 = ADL.encodeRGB9E5(v[0], v[1], v[2]);
+    var expS = (u32 >>> 27) & 0x1f;
+    var halfStep = 0.500001 * Math.pow(2.0, expS - 24);
+    var dec = ADL.decodeRGB9E5(u32);
+    return Math.abs(dec[0] - v[0]) <= halfStep && Math.abs(dec[1] - v[1]) <= halfStep && Math.abs(dec[2] - v[2]) <= halfStep;
+  });
+  ok(allHalfStep, "RGB9_E5 respeta medio paso exacto de cuantización del exponente compartido en 8 décadas");
+
+  var agxLo = ADL.agxTonemapLinearRGB(0.05, 0.05, 0.05);
+  var agxHi = ADL.agxTonemapLinearRGB(5.0, 5.0, 5.0);
+  var pbrZero = ADL.pbrNeutralTonemapLinearRGB(0.0, 0.0, 0.0);
+  var pbrHi = ADL.pbrNeutralTonemapLinearRGB(8.0, 8.0, 8.0);
+  ok(agxHi[1] > agxLo[1] && agxHi[1] <= 1.0 && pbrZero[0] === 0.0 && pbrHi[0] <= 1.0,
+     "Curvas AgX y Khronos PBR Neutral monótonas, PBR(0)=0 y acotadas en [0, 1]");
+
+  var symOk = [-0.85, -0.4, 0.0, 0.37, 0.92].every(function (q) {
+    return near(ADL.solarLimbClippedFraction(q, 0.63) + ADL.solarLimbClippedFraction(-q, 0.63), 1.0, 1e-12);
+  });
+  ok(ADL.solarLimbClippedFraction(-1.0, 0.6) === 0.0 &&
+     near(ADL.solarLimbClippedFraction(0.0, 0.6), 0.5, 1e-12) &&
+     ADL.solarLimbClippedFraction(1.0, 0.6) === 1.0 && symOk,
+     "Integral exacta de penumbra f_u(q): f_u(−1)=0, f_u(0)=0,5, f_u(+1)=1 y antisimetría f_u(q)+f_u(−q)=1");
+
+  var gMPeri = Astro.solarGeometry(0.3075);
+  var gPluMean = Astro.solarGeometry(39.482);
+  var wMerc1km = ADL.penumbraWidthMeters(1000.0, gMPeri.thetaRad);
+  var wPlu1km = ADL.penumbraWidthMeters(1000.0, gPluMean.thetaRad);
+  var penRatio = wMerc1km / wPlu1km;
+  ok(near(penRatio, 128.4, 0.6),
+     "Contraste real de penumbra a 1 km: Mercurio (" + wMerc1km.toFixed(2) + " m) / Plutón (" + (wPlu1km * 100).toFixed(1) + " cm) = " + penRatio.toFixed(2) + "×");
+}
+
+console.log("\n── 8. Base espectral ADL2: escala radiométrica común, límite WebGL2 <= 256 y Venus 0/55/72 km ──");
+{
+  var adlDir = path.join(__dirname, "..", "assets", "adl2");
+  var adlManifestPath = path.join(adlDir, "manifest.json");
+  var hasAdlMan = fs.existsSync(adlManifestPath);
+  ok(hasAdlMan, "Manifiesto espectral presente en assets/adl2/manifest.json");
+  if (hasAdlMan) {
+    var adlMan = JSON.parse(fs.readFileSync(adlManifestPath, "utf8"));
+    ok(adlMan.profiles && adlMan.profiles.length === 11,
+       "Los 11 perfiles espectrales ADL2 cubren los 13 mundos");
+
+    var allT1Ok = true, allT2Ok = true, allDepthOk = true, allHGridExact = true;
+    adlMan.profiles.forEach(function (p) {
+      var t1 = ADL.parseADL2Type1(readGunzipArrayBuffer(path.join(adlDir, p.type1_file)));
+      var t2 = ADL.parseADL2Type2(readGunzipArrayBuffer(path.join(adlDir, p.type2_file)));
+      if (t1.profileId !== p.profile_id || t1.nspec !== 8) allT1Ok = false;
+      if (t2.profileId !== p.profile_id || t2.nspec !== 32) allT2Ok = false;
+      if (t1.nh * t1.ns > 256) allDepthOk = false;
+      for (var ih = 0; ih < t1.nh; ih++) {
+        var u = ih / (t1.nh - 1);
+        var hExp = t1.baseKm + (t1.topKm - t1.baseKm) * (u * u);
+        if (Math.abs(t1.hNodes[ih] - hExp) > 1e-3) allHGridExact = false;
+      }
+    });
+    ok(allT1Ok && allT2Ok, "Todas las teselas comprimidas (.bin.gz Tipo 1 y Tipo 2) superan decodificación binaria");
+    ok(allDepthOk && allHGridExact, "Profundidad 3D nh×ns <= 256 (WebGL2) y coincidencia exacta de nodos verticales hNodes con el mapeo GPU");
+
+    var earthT1 = ADL.parseADL2Type1(readGunzipArrayBuffer(path.join(adlDir, "earth_adl2.bin.gz")));
+    var topIrr = ADL.sampleADL2IrradianceXYZ(earthT1, earthT1.topKm, 1.0, 1.0);
+    var topRec709 = ADL.xyzToLinearRec709(topIrr.directXYZ[0], topIrr.directXYZ[1], topIrr.directXYZ[2]);
+    ok(near(topRec709[0], 1361.0, 2.5) && near(topRec709[1], 1361.0, 2.5) && near(topRec709[2], 1361.0, 2.5),
+       "Escala radiométrica ADL2 calibrada con L1: haz solar en techo 1 au = [" +
+       topRec709[0].toFixed(1) + ", " + topRec709[1].toFixed(1) + ", " + topRec709[2].toFixed(1) + "] W/m² eq.");
+
+    var skyAbove = ADL.sampleADL2SkyXYZ(earthT1, 0.002, 0.02, 0.5, 1.0, 1.0);
+    var gndBelow = ADL.sampleADL2SkyXYZ(earthT1, 0.002, -0.25, 0.5, 1.0, 1.0);
+    ok(skyAbove[2] > skyAbove[1] && gndBelow[1] >= 0.0,
+       "Ramas ADL2 separadas en μ_g sobre Tierra: cielo azul CIE Z=" + skyAbove[2].toFixed(2) + " > Y=" + skyAbove[1].toFixed(2) + " sin sangrado");
+
+    // Regresión Ronda V2-3: teselas de espectrómetro distintas en Venus 0 km, 55 km y 72 km
+    var v0T2 = ADL.parseADL2Type2(readGunzipArrayBuffer(path.join(adlDir, "venus_column_spec32.bin.gz")));
+    var v55T2 = ADL.parseADL2Type2(readGunzipArrayBuffer(path.join(adlDir, "venus_clouds_spec32.bin.gz")));
+    var v72T2 = ADL.parseADL2Type2(readGunzipArrayBuffer(path.join(adlDir, "venus_top_spec32.bin.gz")));
+    var sV0 = ADL.querySpectrum32(v0T2, 0.002, 0.95, 0.35, 2.6, 0.7233).radiancePerNm;
+    var sV55 = ADL.querySpectrum32(v55T2, 55.0, 0.95, 0.35, 2.6, 0.7233).radiancePerNm;
+    var sV72 = ADL.querySpectrum32(v72T2, 72.0, 0.95, 0.35, 2.6, 0.7233).radiancePerNm;
+    var tZ0 = v0T2.tZen32[(v0T2.ns - 1) * 32 + 16];
+    var tZ72 = v72T2.tZen32[(v72T2.ns - 1) * 32 + 16];
+    ok(Math.abs(sV55[16] - sV0[16]) > 0.02 && Math.abs(sV72[16] - sV55[16]) > 0.02 && tZ72 > 0.65 && tZ0 < 1e-4,
+       "Espectrómetro Tipo 2 diferencia altitud en Venus: 0 km (" + sV0[16].toFixed(3) + "), 55 km (" + sV55[16].toFixed(3) + "), 72 km (" + sV72[16].toFixed(3) + "; T_zen=" + tZ72.toFixed(2) + ")");
+
+    var nepT2 = ADL.parseADL2Type2(readGunzipArrayBuffer(path.join(adlDir, "neptune_spec32.bin.gz")));
+    var nepSpec = ADL.querySpectrum32(nepT2, 0.002, 0.7, 0.7, 0.5, 30.069);
+    ok(nepSpec.radiancePerNm[5] > nepSpec.radiancePerNm[27] * 12.0,
+       "Espectrómetro 32λ en Neptuno captura absorción vibracional de CH₄ (450 nm / 727 nm = " +
+       (nepSpec.radiancePerNm[5] / Math.max(1e-12, nepSpec.radiancePerNm[27])).toFixed(1) + "×)");
+  }
+}
+
+console.log("\n── 9. DEMs reales NASA PDS / USGS, contraejemplo de sombra en Plutón y sonda oculta ──");
+{
+  var demDir = path.join(__dirname, "..", "assets", "dem");
+  var demManPath = path.join(demDir, "manifest.json");
+  var hasDemMan = fs.existsSync(demManPath);
+  ok(hasDemMan, "Manifiesto topográfico presente en assets/dem/manifest.json");
+  if (hasDemMan) {
+    var demMan = JSON.parse(fs.readFileSync(demManPath, "utf8"));
+    ok(demMan.solid_stations && demMan.solid_stations.length === 7,
+       "Las 7 estaciones sólidas con DEM real están registradas en assets/dem/manifest.json");
+
+    var riffSig = Buffer.from("RIFF"), webpSig = Buffer.from("WEBP");
+    var allDemsValid = true;
+    var galeReliefM = 0.0, maxwellReliefM = 0.0;
+    var plutoDem = null, titanDem = null;
+    demMan.solid_stations.forEach(function (st) {
+      var d = ADL.parseADDMDem(readGunzipArrayBuffer(path.join(demDir, st.dem_file)));
+      var albBuf = fs.readFileSync(path.join(demDir, st.albedo_file));
+      var albOk = albBuf.length > 128 && albBuf.subarray(0, 4).equals(riffSig) && albBuf.subarray(8, 12).equals(webpSig);
+      if (d.width !== 256 || d.height !== 256 || d.nSectors !== 24 || !albOk) allDemsValid = false;
+      var minZ = Infinity, maxZ = -Infinity;
+      for (var i = 0; i < d.elevM.length; i++) {
+        if (d.elevM[i] < minZ) minZ = d.elevM[i];
+        if (d.elevM[i] > maxZ) maxZ = d.elevM[i];
+      }
+      if (st.station_id === "mars_gale") galeReliefM = maxZ - minZ;
+      if (st.station_id === "venus_maxwell_foot") maxwellReliefM = maxZ - minZ;
+      if (st.station_id === "pluto_sputnik") plutoDem = d;
+      if (st.station_id === "titan_huygens") titanDem = d;
+    });
+    ok(allDemsValid, "Los 7 paquetes R16UI delta-row, horizontes de 24 sectores y albedos RIFF/WEBP son válidos");
+    ok(galeReliefM > 5000.0 && maxwellReliefM > 9000.0,
+       "Desniveles planetarios medidos intactos: Cráter Gale/Monte Sharp = " + galeReliefM.toFixed(0) + " m, Maxwell Montes = " + maxwellReliefM.toFixed(0) + " m");
+
+    // Regresión Ronda V2-3 (Devin): Titán etiqueta relieve paramétrico como síntesis informada (clase 2, no 1)
+    var titanNoFakeDerived = true;
+    for (var ti = 0; ti < titanDem.metaU8.length; ti++) {
+      if ((titanDem.metaU8[ti] & 3) === 1) titanNoFakeDerived = false;
+    }
+    ok(titanNoFakeDerived, "Honestidad en Titán: cero celdas de elevación paramétrica etiquetadas falsamente como estéreo medido/derivado");
+
+    // Regresión Ronda V2-3 (Devin): contraejemplo de Plutón en receptor (151, 101), azimut 218°, Sol a 7°
+    var mockCv = { clientWidth: 640, clientHeight: 360, width: 640, height: 360, getContext: function () { return null; } };
+    var rend = RT.createSkyRenderer(mockCv, { forceCanvas2D: true });
+    rend.registerDEMPackage("pluto_sputnik", plutoDem);
+    rend.registerDEMPackage("pluto_sputnik", plutoDem); // doble registro idempotente!
+    ok(rend.hasDEM("pluto_sputnik") && rend.getDEM("pluto_sputnik") === plutoDem,
+       "registerDEMPackage es idempotente ante registros repetidos");
+
+    var az218 = 218.0 * Math.PI / 180.0, el7 = 7.0 * Math.PI / 180.0;
+    var sunDir218 = [Math.cos(el7) * Math.sin(az218), Math.sin(el7), Math.cos(el7) * Math.cos(az218)];
+    var zRec = plutoDem.elevM[101 * 256 + 151];
+    var penPlu = rend.evalCPUPenumbra(plutoDem, 1188.3, 151.0, 101.0, zRec, sunDir218, Astro.solarGeometry(39.482).alphaRad);
+    ok(penPlu === 0.0,
+       "Contraejemplo de penumbra en Plutón (151, 101), az=218°, Sol=7°: cota conservadora detecta cresta de ~8,85° (sombra total = " + penPlu + ")");
+
+    // Regresión Ronda V2-3 (Devin + Muse): probePixel detrás de Al-Idrisi Montes (Plutón az=255°, elev=3,1°) NO filtra Sol oculto
+    rend.render({ worldId: "pluto", rAU: 39.482, sunElevDeg: 3.1, sunAzDeg: 255.0, camYawDeg: 255.0, camPitchDeg: 3.1, fovYDeg: 50.0 });
+    var prOcc = rend.probePixel(0.5, 0.5);
+    ok(prOcc.hitGround && !prOcc.inSolarDisk && prOcc.radianceMean < 5.0,
+       "probePixel coherente con DEM en Plutón (az=255°, 3,1°): hitGround=true, inSolarDisk=false, cero fuga solar (L=" + prOcc.radianceMean.toFixed(4) + ")");
+  }
+}
+
+console.log("\n── 10. Activos de KU HPC (7 vídeos + 13 panoramas 360° HDR Dual-WebP) e higiene Factory ──");
 {
   var rendersDir = path.join(__dirname, "..", "assets", "renders");
   var manifestPath = path.join(rendersDir, "manifest.json");
   var expectedScenes = ["mercury", "venus_clouds", "earth", "mars", "saturn", "neptune", "pluto"];
   var hasManifest = fs.existsSync(manifestPath);
-  ok(hasManifest, "Manifiesto HPC presente en assets/renders/manifest.json");
+  ok(hasManifest, "Manifiesto de cine HPC presente en assets/renders/manifest.json");
   if (hasManifest) {
     var manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     var sceneIds = manifest.map(function (m) { return m.scene; });
     var allListed = expectedScenes.every(function (s) { return sceneIds.indexOf(s) !== -1; });
-    ok(manifest.length === 7 && allListed, "Manifiesto registra las 7 escenas de Blender Cycles (" + sceneIds.join(", ") + ")");
+    ok(manifest.length === 7 && allListed, "Manifiesto registra las 7 animaciones de Blender Cycles (" + sceneIds.join(", ") + ")");
 
     var pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     var allAssetsValid = expectedScenes.every(function (s) {
@@ -291,8 +459,48 @@ console.log("\n── 7. Activos volumétricos de KU HPC (Blender 4.2.7 Cycles) 
       var pngOk = buf.length > 1024 && buf.subarray(0, 8).equals(pngSig) && buf.subarray(buf.length - 32).includes(Buffer.from("IEND"));
       return pngOk && fs.statSync(pMp4).size > 1024 && fs.statSync(pWebm).size > 1024;
     });
-    ok(allAssetsValid, "Los 21 archivos de render (7 × PNG/MP4/WebM) existen y superan validación binaria");
+    ok(allAssetsValid, "Los 21 archivos de animación (7 × PNG/MP4/WebM) existen y superan validación binaria");
   }
+
+  var panosDir = path.join(__dirname, "..", "assets", "panos");
+  var panosManPath = path.join(panosDir, "manifest.json");
+  var hasPanosMan = fs.existsSync(panosManPath);
+  ok(hasPanosMan, "Manifiesto de panoramas 360° HDR presente en assets/panos/manifest.json");
+  if (hasPanosMan) {
+    var pMan = JSON.parse(fs.readFileSync(panosManPath, "utf8"));
+    var panos = pMan.panoramas || [];
+    ok(panos.length === 13, "Manifiesto 360° HDR registra las 13 estaciones completas (" + panos.length + "/13)");
+    var riffSig2 = Buffer.from("RIFF"), webpSig2 = Buffer.from("WEBP");
+    var allPanosOk = panos.length === 13 && panos.every(function (rec) {
+      var fSdr = path.join(panosDir, rec.sdr_file);
+      var fGain = path.join(panosDir, rec.gain_file);
+      var fHero = path.join(panosDir, rec.hero_webp);
+      if (!fs.existsSync(fSdr) || !fs.existsSync(fGain) || !fs.existsSync(fHero)) return false;
+      var bSdr = fs.readFileSync(fSdr), bGain = fs.readFileSync(fGain), bHero = fs.readFileSync(fHero);
+      var sLen = Math.hypot(rec.sun_dir_webgl[0], rec.sun_dir_webgl[1], rec.sun_dir_webgl[2]);
+      return bSdr.length > 2048 && bSdr.subarray(0, 4).equals(riffSig2) && bSdr.subarray(8, 12).equals(webpSig2) &&
+             bGain.length > 1024 && bGain.subarray(0, 4).equals(riffSig2) && bGain.subarray(8, 12).equals(webpSig2) &&
+             bHero.length > 1024 && bHero.subarray(0, 4).equals(riffSig2) && bHero.subarray(8, 12).equals(webpSig2) &&
+             near(sLen, 1.0, 1e-3) && rec.gain_min_log2 < rec.gain_max_log2 && rec.median_rel_err < 0.08;
+    });
+    ok(allPanosOk, "Los 39 archivos WebP (13 × Base SDR 4K + GainMap RGB log₂ + Hero 1080p) y vectores solares superan validación estricta");
+  }
+
+  // Higiene del repositorio (cero *_v[0-9]*.py y cero rutas locales cableadas)
+  var rootDir = path.join(__dirname, "..");
+  var codeDirs = ["js", "hpc", "css"];
+  var cleanHygiene = true;
+  var badPat = new RegExp("/home/" + "a474r867|/beegfs/|/mnt/" + "lenovo");
+  codeDirs.forEach(function (d) {
+    fs.readdirSync(path.join(rootDir, d)).forEach(function (fn) {
+      var fullP = path.join(rootDir, d, fn);
+      if (!fs.statSync(fullP).isFile()) return;
+      if (/_v[0-9]+\.py$/.test(fn)) cleanHygiene = false;
+      var txt = fs.readFileSync(fullP, "utf8");
+      if (badPat.test(txt)) cleanHygiene = false;
+    });
+  });
+  ok(cleanHygiene, "Higiene alrobles Factory: cero nombres versionados (*_vN.py) y cero rutas locales cableadas");
 }
 
 console.log("\nResumen: " + pass + " pruebas superadas, " + fail + " fallos.");

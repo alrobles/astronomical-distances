@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>El mismo Sol, trece cielos distintos · Simulaciones reales de distancias astronómicas</title>
-<meta name="description" content="Cuatro simuladores interactivos en español construidos sobre astrofísica y transferencia radiativa real: el Sol y el cielo en 13 escenarios desde Mercurio hasta Plutón, ley 1/r², resonancia 3:2 y renders Cycles en KU HPC. Sin librerías.">
+<meta name="description" content="Observatorio planetario interactivo en español construido sobre astrofísica, espectros de 41 bandas, topografía real NASA PDS / USGS y panoramas 360° HDR en Blender Cycles sobre KU HPC. Sin librerías.">
 <meta name="theme-color" content="#05070b">
 <meta property="og:type" content="website">
 <meta property="og:title" content="El mismo Sol, trece cielos distintos">
-<meta property="og:description" content="Cómo se ven realmente el Sol y el cielo desde cada mundo del Sistema Solar: ray-tracing en JavaScript puro + renders volumétricos Cycles en KU HPC.">
+<meta property="og:description" content="Cómo se ven realmente el Sol, el relieve y las sombras desde cada mundo del Sistema Solar: ray-tracing WebGL2 + DEMs NASA/USGS + panoramas 360° Cycles en KU HPC.">
 <meta property="og:locale" content="es_ES">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305070b'/%3E%3Ccircle cx='16' cy='16' r='6.2' fill='%23f0c000'/%3E%3Ccircle cx='16' cy='16' r='11.5' fill='none' stroke='%234dabf7' stroke-width='1.3' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='27.5' cy='16' r='2' fill='%234dabf7'/%3E%3C/svg%3E">
 <style>
@@ -19,7 +19,7 @@
     --surface-2:#111823;
     --line:#21262d;
     --line2:#30363d;
-    --hair:rgba(161,185,211,.13);
+    --hair:rgba(161,185,211,.14);
     --fg:#e6edf3;
     --muted:#9aa4b0;
     --dim:#7f8896;
@@ -29,8 +29,6 @@
     --red:#ff6b6b;
     --green:#69db7c;
     --link:#58a6ff;
-    --glow-d:rgba(77,171,247,.16);
-    --glow-o:rgba(255,146,43,.15);
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
     --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
     --serif:ui-serif,"Iowan Old Style",Charter,"Palatino Linotype",Palatino,Georgia,serif;
@@ -57,7 +55,7 @@
 
   header.top{
     position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;
-    padding:10px 20px;background:rgba(5,7,11,.78);backdrop-filter:blur(12px);
+    padding:10px 20px;background:rgba(5,7,11,.8);backdrop-filter:blur(12px);
     border-bottom:1px solid var(--line);
   }
   .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--fg)}
@@ -77,34 +75,45 @@
   nav.top-nav a.gh{color:var(--fg);border:1px solid var(--line2);margin-left:8px}
 
   .hero{
-    position:relative;min-height:min(88svh,750px);display:grid;place-items:center;
-    padding:54px 20px 64px;overflow:hidden;text-align:center;
+    position:relative;min-height:min(90svh,790px);display:grid;place-items:center;
+    padding:48px 20px 58px;overflow:hidden;text-align:center;
   }
-  .hero::before{
-    content:"";position:absolute;inset:0;pointer-events:none;
-    background:
-      radial-gradient(1.4px 1.4px at 14% 20%,#ffffff8c,transparent 55%),
-      radial-gradient(1.3px 1.3px at 29% 68%,#ffffff6b,transparent 55%),
-      radial-gradient(1.6px 1.6px at 44% 24%,#ffffffa3,transparent 55%),
-      radial-gradient(1.5px 1.5px at 71% 19%,#ffffffe0,transparent 55%),
-      radial-gradient(1.4px 1.4px at 86% 58%,#ffffff73,transparent 55%),
-      radial-gradient(960px 500px at 50% 10%,#f0c00018,transparent 70%),
-      radial-gradient(760px 420px at 80% 84%,#1f6feb1c,transparent 70%);
-  }
-  #heroSkyPreview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.88}
+  #heroSkyPreview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.94}
   .hero-scrim{
-    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(920px,100%);height:min(540px,80svh);
-    background:radial-gradient(closest-side,rgba(5,7,11,.74),rgba(5,7,11,.32) 62%,transparent 100%);
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(940px,100%);height:min(610px,86svh);
+    background:radial-gradient(closest-side,rgba(5,7,11,.74),rgba(5,7,11,.36) 64%,transparent 100%);
     pointer-events:none;z-index:1;
   }
-  .hero-inner{position:relative;max-width:830px;z-index:2}
-  h1{font-size:clamp(2.3rem,6.2vw,3.95rem);line-height:1.06;margin:0 0 18px;letter-spacing:-.022em}
+  .hero-inner{position:relative;max-width:850px;z-index:2}
+  h1{font-size:clamp(2.25rem,6vw,3.85rem);line-height:1.06;margin:0 0 14px;letter-spacing:-.022em}
   h1 em{font-style:normal;color:var(--gold)}
-  .lede{font-size:clamp(1rem,2.3vw,1.17rem);color:#c3ccd6;max-width:670px;margin:0 auto 14px}
+  .lede{font-size:clamp(1rem,2.2vw,1.15rem);color:#cfd8e3;max-width:680px;margin:0 auto 16px}
   .lede b{color:#fff;font-weight:600}
+
+  .hook-panel{
+    max-width:640px;margin:0 auto 20px;padding:13px 16px 14px;
+    background:rgba(8,12,18,.78);backdrop-filter:blur(12px);
+    border:1px solid rgba(161,185,211,.24);border-radius:14px;
+    box-shadow:0 12px 34px rgba(0,0,0,.48);text-align:left;
+  }
+  .hook-q{font-size:13.5px;color:#e6edf3;margin:0 0 9px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .hook-q span{font-family:var(--mono);font-size:11.5px;color:var(--gold)}
+  .hook-slider{display:flex;align-items:center;gap:10px}
+  .hook-slider label{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .hook-slider input[type="range"]{flex:1;accent-color:var(--gold);cursor:pointer}
+  .hook-slider b{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+  .hook-worlds{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .hook-pill{
+    font-family:var(--sans);font-size:12px;padding:4px 10px;border-radius:var(--pill);
+    background:rgba(255,255,255,.06);border:1px solid var(--hair);color:var(--muted);cursor:pointer;
+    transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast);
+  }
+  .hook-pill:hover{color:#fff;background:rgba(255,255,255,.11)}
+  .hook-pill.on{background:var(--gold);border-color:var(--gold);color:#05070b;font-weight:600}
+
   .orblabel{
-    font-family:var(--mono);font-size:12.5px;color:var(--muted);min-height:1.6em;
-    margin:0 auto 26px;font-variant-numeric:tabular-nums;
+    font-family:var(--mono);font-size:12px;color:var(--muted);min-height:1.5em;
+    margin:8px 0 0;font-variant-numeric:tabular-nums;
   }
   .orblabel b{color:var(--gold);font-weight:600}
   .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
@@ -116,8 +125,8 @@
   .btn:hover{text-decoration:none;transform:translateY(-2px)}
   .btn-primary{background:var(--fg);color:#05070b}
   .btn-primary:hover{background:#fff}
-  .btn-ghost{background:rgba(255,255,255,.04);border-color:var(--line2);color:var(--fg)}
-  .btn-ghost:hover{background:rgba(255,255,255,.08)}
+  .btn-ghost{background:rgba(8,12,18,.68);backdrop-filter:blur(8px);border-color:var(--line2);color:var(--fg)}
+  .btn-ghost:hover{background:rgba(255,255,255,.1)}
 
   section.band{padding:82px 20px;max-width:1180px;margin:0 auto;scroll-margin-top:64px}
   .band-head{max-width:65ch;margin-bottom:48px}
@@ -180,7 +189,7 @@
     padding:18px 4px;border-bottom:1px solid var(--hair);
   }
   .evidence dt{font-size:15.4px;color:#dbe3ea;font-weight:550}
-  .evidence dt span{display:block;font-size:13.5px;color:var(--muted);font-weight:400;margin-top:4px;max-width:62ch}
+  .evidence dt span{display:block;font-size:13.5px;color:var(--muted);font-weight:400;margin-top:4px;max-width:64ch}
   .evidence dd{margin:0;font-family:var(--mono);font-size:1.45rem;color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums}
 
   .truth{
@@ -219,9 +228,9 @@
       <circle cx="27.5" cy="16" r="2.2" fill="#4dabf7"/>
     </svg>
     <b>El mismo Sol, <em>trece cielos</em></b>
-    <span>distancias astronómicas y transferencia radiativa</span>
+    <span>distancias astronómicas, espectros y relieve planetario</span>
   </a>
-  <span class="chip" title="HTML, CSS y JavaScript puro sin dependencias externas">sin librerías</span>
+  <span class="chip" title="HTML, CSS y JavaScript puro sin dependencias externas">0 librerías · WebGL2 + HPC</span>
   <nav class="top-nav" aria-label="Navegación principal">
     <a href="#cadena">Las vistas</a>
     <a href="#ciencia">La física</a>
@@ -236,10 +245,27 @@
     <div class="hero-scrim" aria-hidden="true"></div>
     <div class="hero-inner">
       <h1>El mismo Sol,<br><em>trece cielos distintos</em></h1>
-      <p class="lede">Un único astro visto desde <b>0,31 hasta 49 unidades astronómicas</b>. Explora con ecuaciones reales cómo cambian su tamaño angular, la energía que llega al suelo, el color del cielo y hasta el sentido en que amanece.</p>
-      <p class="orblabel" id="heroLabel">Calculando escala solar…</p>
+      <p class="lede">Un único astro visto desde <b>0,31 hasta 49 unidades astronómicas</b> sobre relieve real de misiones espaciales. Mueve el Sol ahora mismo para ver cómo cambian la aureola, la penumbra y la energía que llega al suelo.</p>
+
+      <div class="hook-panel" aria-label="Control en vivo del cielo de portada">
+        <p class="hook-q"><strong id="heroQuestion">¿Qué parte del atardecer se vuelve azul frente al Monte Sharp?</strong><span id="heroStationTag">NASA MRO/HRSC + MOLA · DEM 200 m</span></p>
+        <div class="hook-slider">
+          <label for="heroSlElev">Momento (Sol):</label>
+          <input type="range" id="heroSlElev" min="-2.0" max="28.0" step="0.1" value="3.2">
+          <b id="heroValElev">3,2°</b>
+        </div>
+        <div class="hook-worlds" role="group" aria-label="Probar estación planetaria en portada">
+          <button type="button" class="hook-pill on" data-wid="mars" data-el="3.2">Marte · Cráter Gale</button>
+          <button type="button" class="hook-pill" data-wid="earth" data-el="6.5">Tierra · Costa de Hawái</button>
+          <button type="button" class="hook-pill" data-wid="mercury" data-el="1.8">Mercurio · Sol de 1,73°</button>
+          <button type="button" class="hook-pill" data-wid="saturn" data-el="15.0">Saturno · Anillos A–C</button>
+          <button type="button" class="hook-pill" data-wid="pluto" data-el="8.5">Plutón · Sputnik Planitia</button>
+        </div>
+        <p class="orblabel" id="heroLabel">Cargando atmósfera y topografía…</p>
+      </div>
+
       <div class="cta">
-        <a class="btn btn-primary" href="cielo.html">Abrir el simulador de cielo →</a>
+        <a class="btn btn-primary" id="heroPrimaryCta" href="cielo.html#mars&amp;el=3.2">Entrar al observatorio en este instante →</a>
         <a class="btn btn-ghost" href="#cadena">Explorar los 4 actos</a>
       </div>
     </div>
@@ -247,27 +273,27 @@
 
   <section class="band" id="cadena" tabindex="-1">
     <div class="band-head">
-      <h2>De la fotometría en vacío a las atmósferas planetarias, en cuatro actos</h2>
-      <p>Cada vista resuelve una parte del mismo problema físico usando exactamente las mismas constantes IAU y el mismo motor numérico, sin trucos artísticos que violen la conservación de la energía.</p>
+      <h2>Del cielo contemplativo a la fotometría espectral, en cuatro actos</h2>
+      <p>Cada vista resuelve una faceta del mismo problema físico con constantes IAU exactas, <b>tablas espectrales de 41 bandas</b>, modelos digitales de elevación abiertos (NASA PDS / USGS) y panoramas 360° en <b>KU HPC</b>.</p>
     </div>
 
     <div class="timeline">
       <!-- ACTO 1 -->
       <div class="act">
         <div class="act-rail">
-          <p class="act-head"><span class="act-num">Acto 1</span><span class="act-title">El cielo en tiempo real</span></p>
-          <p class="act-sub">Ray-tracing esférico en WebGL2 + órdenes múltiples de dispersión sobre trece entornos del Sistema Solar.</p>
+          <p class="act-head"><span class="act-num">Acto 1</span><span class="act-title">Observatorio contemplativo e instrumentos</span></p>
+          <p class="act-sub">Cielo a pantalla completa, arrastre directo del Sol, DEMs R16UI de 16 bits, penumbra solar exacta y espectrómetro de 32 bandas.</p>
         </div>
         <div class="cards">
-          <a class="card lead" href="cielo.html">
+          <a class="card lead" href="cielo.html#mars">
             <span class="art">
               <canvas id="miniSkyCard" aria-hidden="true"></canvas>
-              <span class="hint">Tierra, Marte (ocaso azul), Venus (0/55/72 km), Saturno, Neptuno y Plutón</span>
+              <span class="hint">Izquierda: Cráter Gale en Marte (ocaso azul) · Derecha: costa volcánica de Hawái (Tierra)</span>
             </span>
             <span class="card-body">
-              <span class="card-tag">Simulador principal · 13 escenarios</span>
-              <h3>El Sol y la atmósfera desde cada mundo</h3>
-              <p>Gira la cámara, cambia la elevación del Sol y pasa del perihelio al afelio. Incluye <b>lupa telescópica con filtro solar</b>, <b>tarjeta gris lambertiana (18 %)</b>, fotómetro puntual en W·m⁻²·sr⁻¹ y pantalla partida con la Tierra.</p>
+              <span class="card-tag">Simulador principal · En vivo + Observatorio 360° + Cine HPC</span>
+              <h3>El Sol, el terreno y las sombras desde cada mundo</h3>
+              <p>Arrastra el propio Sol sobre topografía medida por MESSENGER, Magellan, MOLA/HRSC, Galileo, Huygens y New Horizons. Despliega bajo demanda el <b>espectrómetro 380–780 nm</b>, el <b>telescopio ND</b>, la <b>penumbra finita</b> y la capa <b>¿Qué está medido?</b></p>
               <span class="card-go">Entrar al observatorio planetario →</span>
             </span>
           </a>
@@ -299,7 +325,7 @@
                   <text x="304" y="152">Plutón</text><text x="304" y="165">0,81'</text>
                 </g>
               </svg>
-              <span class="hint">Teorema de Liouville + cono de fotones 1/r² + viaje a velocidad c</span>
+              <span class="hint">Teorema de Liouville + cono de fotones 1/r² + penumbra 128,4× más nítida en Plutón</span>
             </span>
             <span class="card-body">
               <span class="card-tag">Fotometría · 0,31 au → 49,3 au</span>
@@ -348,20 +374,20 @@
       <!-- ACTO 4 -->
       <div class="act">
         <div class="act-rail">
-          <p class="act-head"><span class="act-num">Acto 4</span><span class="act-title">Referencia Monte Carlo en supercomputador</span></p>
-          <p class="act-sub">Path-tracing volumétrico en Blender 4.2.7 Cycles sobre GPUs NVIDIA de KU HPC comparado con el navegador.</p>
+          <p class="act-head"><span class="act-num">Acto 4</span><span class="act-title">Panoramas 360° HDR y cine en KU HPC</span></p>
+          <p class="act-sub">13 estaciones 360° con micro-desplazamiento adaptativo + 7 secuencias volumétricas en Blender 4.2.7 Cycles.</p>
         </div>
         <div class="cards">
           <a class="card lead" href="renders.html">
             <span class="art">
               <img src="assets/renders/saturn.png" alt="Render volumétrico en Blender Cycles del cielo y los anillos de Saturno" loading="lazy">
-              <span class="hint">Blender 4.2.7 Cycles (KU HPC sixhour) frente a WebGL2 en vivo</span>
+              <span class="hint">13 panoramas 360° HDR Dual-WebP + 7 animaciones Cycles frente a WebGL2 en vivo</span>
             </span>
             <span class="card-body">
-              <span class="card-tag">Cómputo HPC · Blender Cycles 4.2.7</span>
-              <h3>Renders y animaciones volumétricas en KU HPC</h3>
-              <p>Siete horizontes planetarios renderizados por trazado de caminos Monte Carlo en el clúster <code>kuhpc</code> y confrontados lado a lado con nuestro ray-tracer en JavaScript puro.</p>
-              <span class="card-go">Comparar renders HPC y tiempo real →</span>
+              <span class="card-tag">Cómputo KU HPC · Blender Cycles 4.2.7 + AgX HDR</span>
+              <h3>Archivo completo 360° HDR y animaciones volumétricas</h3>
+              <p>Trece panoramas equirectangulares con <b>micro-desplazamiento adaptativo</b>, dispersión subsuperficial en hielo y mapas de ganancia RGB log₂ confrontados con el motor WebGL2.</p>
+              <span class="card-go">Explorar los 13 panoramas 360° y vídeos HPC →</span>
             </span>
           </a>
         </div>
@@ -371,23 +397,23 @@
 
   <section class="band" id="ciencia">
     <div class="band-head">
-      <h2>Física verificada, no trucos de ilustración</h2>
-      <p>Cada cambio en el repositorio ejecuta una batería automática en Node que comprueba la geometría orbital, la conservación de energía radiativa y la precisión en coma flotante de 32 bits.</p>
+      <h2>Física verificada y procedencia abierta</h2>
+      <p>Cada activo precalculado en KU HPC declara su fuente instrumental exacta y pasa una suite automática en Node que verifica conservación energética, colorimetría CIE 1931 XYZ y precisión en 32 bits.</p>
     </div>
 
     <dl class="evidence">
-      <div><dt>Escenarios planetarios y atmosféricos calibrados<span>Mercurio, Venus (0, 55 y 72 km), Tierra, Marte, Júpiter, Europa, Saturno, Titán, Urano, Neptuno y Plutón</span></dt><dd>13</dd></div>
-      <div><dt>Residuo máximo de conservación de energía (<i>R</i> + <i>T</i> + <i>A</i> = 1)<span>incluso en columnas conservativas extremas de espesor óptico τ = 32</span></dt><dd>&lt; 0,05 %</dd></div>
-      <div><dt>Comprobaciones automáticas de física y paridad GPU/CPU<span>ecuación de Kepler, cuerdas sub-píxel fuera de eje, atardecer azul marciano y anillos</span></dt><dd>38</dd></div>
-      <div><dt>Librerías externas en toda la web<span>HTML, CSS y JavaScript puros: funciona sin conexión y sin paso de compilación</span></dt><dd>0</dd></div>
+      <div><dt>Bandas espectrales integradas en base precalculada <code>ADL2</code><span>380–780 nm con bandas correlated-k de O₃ Chappuis, CH₄ (619/727 nm), H₂O y H₂SO₄ proyectadas a CIE 1931 XYZ (<code>RGB9_E5</code>)</span></dt><dd>41</dd></div>
+      <div><dt>Estaciones planetarias con panoramas 360° HDR en Cycles<span>7 superficies sólidas con DEM real NASA PDS / USGS (<code>R16UI</code>) + 6 estaciones atmosféricas isobáricas</span></dt><dd>13</dd></div>
+      <div><dt>Contraste geométrico real de penumbra solar (Mercurio vs Plutón)<span>a 1 km de una cresta: 30,2 m de transición difusa en Mercurio frente a 24 cm de corte quirúrgico en Plutón</span></dt><dd>128,4×</dd></div>
+      <div><dt>Librerías externas en toda la web<span>HTML, CSS y JavaScript puros: sin Git LFS, sin bloqueos CORS y listo para GitHub Pages</span></dt><dd>0</dd></div>
     </dl>
 
     <div class="truth">
-      <h3>Y aquí es donde te digo lo que no es</h3>
+      <h3>Qué está medido por sondas y dónde empieza el modelo</h3>
       <ul>
-        <li><b>Tres bandas espectrales representativas (650, 550 y 450 nm):</b> capturan con fidelidad la física de Rayleigh, el polvo marciano y la absorción de metano, pero son una aproximación tricromática frente a integrar decenas de bandas de alta resolución espectral con funciones CIE.</li>
-        <li><b>Horizonte geométrico sin refracción atmosférica:</b> los rayos de vista son rectos; en la superficie de Venus (92 bar de CO₂) la superrefracción real curva notablemente el horizonte aparente.</li>
-        <li><b>Exposiciones declaradas en la galería HPC:</b> cada escena de Blender Cycles indica su compensación EV para no mostrar pantallas negras en Plutón; para comparar brillos absolutos entre mundos usa el modo <b>Cámara fija (Tierra)</b> en <code>cielo.html</code>.</li>
+        <li><b>Topografía medida frente a detalle métrico:</b> los horizontes de Marte (HRSC+MOLA 200 m), Tierra (USGS 3DEP 36 m), Mercurio (MESSENGER 665 m), Venus (Magellan 4,6 km) y Plutón (New Horizons 300 m) provienen de datos públicos reales; en Europa y el exterior de Titán se combinan reflectancias medidas con relieve derivado, y las rocas menores que la celda del DEM se sintetizan estadísticamente (puedes inspeccionarlo píxel a píxel con el botón <b>¿Qué está medido?</b>).</li>
+        <li><b>Geometría esférica sin superrefracción:</b> la curvatura planetaria <i>d</i>²/(2<i>R<sub>p</sub></i>) es exacta en los 13 mundos, pero los rayos ópticos no integran la curvatura refractiva extrema de los 92 bar superficiales de Venus.</li>
+        <li><b>Doble curva de respuesta declarada:</b> <b>AgX</b> conserva el matiz en aureolas intensas (modo contemplación) y <b>Khronos PBR Neutral</b> ofrece respuesta colorimétrica directa en el cajón de instrumentos; para comparar brillos absolutos activa <b>Cámara fija (Tierra)</b>.</li>
       </ul>
     </div>
   </section>
@@ -395,42 +421,41 @@
   <section class="band" id="rutas">
     <div class="band-head">
       <h2>Tres rutas según el tiempo que tengas</h2>
-      <p>Puedes tocar todos los deslizadores sin fórmulas previas; cada simulador explica dentro qué ecuación gobierna lo que estás viendo.</p>
+      <p>Entra directo al cielo a pantalla completa y abre el cajón de instrumentos solo cuando quieras medir.</p>
     </div>
     <div class="routes">
       <div class="route">
-        <p class="rt">Ruta rápida · 4 min</p>
+        <p class="rt">Ruta rápida · 3 min</p>
         <h3>Quiero sentir el cambio de escala</h3>
-        <p>Del Sol colosal de Mercurio al alfiler azul cobalto de Neptuno.</p>
+        <p>Del Monte Sharp marciano al Sol colosal de Mercurio y los hielos de Plutón.</p>
         <ol>
-          <li><a href="cielo.html#mercury">Mercurio en perihelio</a></li>
-          <li><a href="cielo.html#mars">El atardecer azul de Marte</a></li>
-          <li><a href="cielo.html#neptune">Neptuno y Plutón</a></li>
+          <li><a href="cielo.html#mars">Marte: ocaso azul en Cráter Gale</a></li>
+          <li><a href="cielo.html#mercury">Mercurio en perihelio (penumbra ancha)</a></li>
+          <li><a href="cielo.html#pluto">Plutón: Al-Idrisi Montes y sombra nítida</a></li>
         </ol>
-        <p class="go"><a href="cielo.html#mercury">Empezar en Mercurio →</a></p>
+        <p class="go"><a href="cielo.html#mars">Empezar en Cráter Gale →</a></p>
       </div>
       <div class="route">
-        <p class="rt">Ruta conceptual · 10 min</p>
-        <h3>¿Por qué el brillo engaña a la intuición?</h3>
-        <p>Comprende la diferencia entre radiancia superficial, irradiancia 1/<i>r</i>² y dispersión múltiple.</p>
+        <p class="rt">Ruta instrumental · 10 min</p>
+        <h3>Medir espectros, penumbra y 1/<i>r</i>²</h3>
+        <p>Usa el espectrómetro de 32 bandas, la lupa solar ND y la tarjeta gris del 18 %.</p>
         <ol>
-          <li><a href="escala.html">Reto del telescopio y la tarjeta gris</a></li>
-          <li><a href="cielo.html#venus_surface">Venus: 0 km, 55 km y 72 km</a></li>
-          <li><a href="renders.html">Monte Carlo HPC vs tiempo real</a></li>
+          <li><a href="escala.html">Reto del telescopio frente a la tarjeta gris</a></li>
+          <li><a href="cielo.html#venus_surface">Columna unificada de Venus (0, 55 y 72 km)</a></li>
+          <li><a href="cielo.html#neptune">Bandas de metano (CH₄) en Urano, Neptuno y Titán</a></li>
         </ol>
         <p class="go"><a href="escala.html">Ir al experimento 1/r² →</a></p>
       </div>
       <div class="route">
         <p class="rt">Ruta completa · 20 min</p>
-        <h3>Mecánica celeste y atmósferas comparadas</h3>
-        <p>Recorre los cuatro actos en orden y explora las bandas de longitud del doble amanecer.</p>
+        <h3>Mecánica celeste y observatorio 360° HPC</h3>
+        <p>Recorre la resonancia 3:2 y compara Cycles Monte Carlo con WebGL2.</p>
         <ol>
-          <li><a href="escala.html">Geometría angular y tiempo de luz</a></li>
-          <li><a href="mercurio.html">Resonancia 3:2 de Mercurio</a></li>
-          <li><a href="cielo.html#saturn">Los trece cielos en vivo</a></li>
-          <li><a href="renders.html">Galería volumétrica KU HPC</a></li>
+          <li><a href="mercurio.html">Doble amanecer en λ = 90,85° O</a></li>
+          <li><a href="cielo.html#saturn&amp;mode=pano360">Observatorio 360° HDR en Saturno y Europa</a></li>
+          <li><a href="renders.html">Comparador lado a lado KU HPC vs tiempo real</a></li>
         </ol>
-        <p class="go"><a href="mercurio.html">Ver la resonancia 3:2 →</a></p>
+        <p class="go"><a href="renders.html">Abrir el archivo KU HPC →</a></p>
       </div>
     </div>
   </section>
@@ -438,80 +463,122 @@
 
 <footer class="foot">
   <div class="foot-in">
-    <p>© 2026 Ángel Luis Robles Fernández · licencia MIT</p>
-    <p>HTML, CSS y JavaScript puro, sin librerías externas · Renders offline en KU HPC (Blender 4.2.7 Cycles).</p>
+    <p>© 2026 alrobles Factory · Ángel Luis Robles Fernández · licencia MIT</p>
+    <p>HTML, CSS y JavaScript puro, sin librerías externas · Base <code>ADL2</code>, DEMs NASA/USGS y panoramas 360° en KU HPC (Blender 4.2.7 Cycles).</p>
     <nav aria-label="Enlaces del pie">
       <a href="https://alrobles.github.io/atomic-simulation/" rel="noopener">atomic-simulation (del átomo a la estrella)</a>
       <a href="https://github.com/alrobles/astronomical-distances" target="_blank" rel="noopener">Código en GitHub</a>
-      <a href="cielo.html">Abrir simulador</a>
+      <a href="cielo.html">Abrir observatorio</a>
     </nav>
   </div>
 </footer>
 
 <script src="js/astro.js"></script>
 <script src="js/atmosphere.js"></script>
+<script src="js/adl_loader.js"></script>
 <script src="js/raytracer.js"></script>
 <script>
 (function () {
   "use strict";
-  var Astro = window.Astro, RT = window.Raytracer;
-  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var Astro = window.Astro, RT = window.Raytracer, ADL = window.ADLLoader;
 
-  // 1. Héroe: anillos orbitales y discos solares comparados cambiando suavemente de mundo
+  var HERO_PRESETS = {
+    mars:    { r: 1.5237, sunAz: 265, yaw: 260, pitch: 8.5, q: "¿Qué parte del atardecer se vuelve azul frente al Monte Sharp?", tag: "NASA MRO/HRSC + MOLA · DEM 200 m", note: "1,52 au · Sol de 21,0' · polvo de hematita con difracción frontal azul sobre Cráter Gale" },
+    earth:   { r: 1.0000, sunAz: 88,  yaw: 88,  pitch: 9.0, q: "¿Cómo cambia el destello del Pacífico al bajar el Sol hacia el horizonte?", tag: "USGS 3DEP Costero · DEM 36 m + Cox–Munk", note: "1,00 au · Sol de 32,0' · dispersión Rayleigh N₂/O₂ + absorción de ozono Chappuis" },
+    mercury: { r: 0.3075, sunAz: 90,  yaw: 90,  pitch: 8.0, q: "¿Cuánto tarda en ocultarse un Sol casi tres veces más ancho que en la Tierra?", tag: "NASA MESSENGER MLA+MDIS · 90,85° O", note: "perihelio 0,31 au · Sol de 1,73° (10,6× flujo terrestre) · penumbra de 30,2 m a 1 km" },
+    saturn:  { r: 9.5826, sunAz: 0,   yaw: 0,   pitch: 20.0, q: "¿Dónde proyecta Saturno su propia sombra sobre el arco de los anillos A, B y C?", tag: "Cassini UVIS/VIMS · Estación 1 bar (28° N)", note: "9,58 au · Sol de 3,34' · 91,8 veces menos energía por m² bajo el sistema anular" },
+    pluto:   { r: 39.482, sunAz: 255, yaw: 255, pitch: 9.5, q: "¿Por qué en Plutón las sombras de las montañas casi no tienen borde difuso?", tag: "New Horizons LORRI/MVIC · DEM 300 m", note: "39,5 au · Sol de 0,81' (−18,8 mag) · penumbra de apenas 24 cm a 1 km frente a Al-Idrisi Montes" }
+  };
+
+  var curId = "mars";
+  var curElev = 3.2;
   var heroCv = document.getElementById("heroSkyPreview");
+  var slEl = document.getElementById("heroSlElev");
+  var valEl = document.getElementById("heroValElev");
   var labelEl = document.getElementById("heroLabel");
-  var HERO_TOURS = [
-    { id: "mercury", r: 0.3075, elev: 8,  note: "perihelio 0,31 au · Sol de 1,73° (10,6× la energía terrestre)" },
-    { id: "earth",   r: 1.0000, elev: 20, note: "1,00 au · Sol de 32,0' · cielo azul de Rayleigh" },
-    { id: "mars",    r: 1.5237, elev: 2.2, note: "1,52 au · Sol de 21,0' · aureola azul del ocaso en polvo de hematita" },
-    { id: "saturn",  r: 9.5826, elev: 18, note: "9,58 au · Sol de 3,3' bajo el arco de los anillos A, B y C" },
-    { id: "neptune", r: 30.069, elev: 16, note: "30,1 au · Sol de 1,06' · absorción roja del metano (CH₄)" },
-    { id: "pluto",   r: 39.482, elev: 9,  note: "39,5 au · Sol de 0,81' · estrella cegadora (−18,8 mag) con cielo estrellado" }
-  ];
-  var hIdx = 2; // arranca en el atardecer azul marciano
-  if (heroCv && RT) {
-    var hRenderer = RT.createSkyRenderer(heroCv);
-    function paintHero() {
-      var item = HERO_TOURS[hIdx];
-      var w = Astro.getWorld(item.id);
-      hRenderer.render({
-        worldId: item.id,
-        rAU: item.r,
-        sunElevDeg: item.elev,
-        exposureMode: "adapted",
-        camPitchDeg: item.id === "saturn" ? 22 : 13,
-        fovYDeg: 52
-      });
-      if (labelEl) labelEl.innerHTML = "<b>" + w.name + "</b> — " + item.note;
+  var qEl = document.getElementById("heroQuestion");
+  var tagEl = document.getElementById("heroStationTag");
+  var ctaEl = document.getElementById("heroPrimaryCta");
+  var miniCv = document.getElementById("miniSkyCard");
+
+  var hRenderer = (heroCv && RT) ? RT.createSkyRenderer(heroCv) : null;
+  var mRenderer = (miniCv && RT) ? RT.createSkyRenderer(miniCv) : null;
+
+  function loadWorldAssetsInto(wid, rend, onDone) {
+    if (!ADL || !rend) return;
+    var w = Astro.getWorld(wid);
+    var st = w.station || {};
+    var tasks = [];
+    if (st.profileId) {
+      tasks.push(ADL.loadADL2Profile(st.profileId).then(function (a) { rend.registerADL2Profile(st.profileId, a); }).catch(function () {}));
     }
-    paintHero();
-    window.addEventListener("resize", paintHero);
-    if (!reduce && hRenderer.mode === "webgl2") {
-      setInterval(function () {
-        if (document.hidden) return;
-        hIdx = (hIdx + 1) % HERO_TOURS.length;
-        paintHero();
-      }, 5200);
+    if (st.demId) {
+      tasks.push(ADL.loadStationDEMPackage(st.demId).then(function (d) { rend.registerDEMPackage(st.demId, d); }).catch(function () {}));
     }
+    if (tasks.length) Promise.all(tasks).then(onDone);
   }
 
-  // 2. Mini-tarjeta en vivo del Acto 1 (vista partida Tierra vs Marte)
-  var miniCv = document.getElementById("miniSkyCard");
-  if (miniCv && RT) {
-    var mRenderer = RT.createSkyRenderer(miniCv);
-    var drawMini = function () {
-      mRenderer.render({
-        worldId: "mars",
-        sunElevDeg: 2.4,
-        exposureMode: "adapted",
-        splitEarth: true,
-        camPitchDeg: 11,
-        fovYDeg: 48
-      });
-    };
-    drawMini();
-    window.addEventListener("resize", drawMini);
+  function paintHero() {
+    if (!hRenderer) return;
+    var p = HERO_PRESETS[curId] || HERO_PRESETS.mars;
+    var w = Astro.getWorld(curId);
+    hRenderer.render({
+      worldId: curId,
+      rAU: p.r,
+      sunElevDeg: curElev,
+      sunAzDeg: p.sunAz,
+      exposureMode: "adapted",
+      camYawDeg: p.yaw,
+      camPitchDeg: p.pitch,
+      fovYDeg: 50
+    });
+    if (valEl) valEl.textContent = curElev.toFixed(1).replace(".", ",") + "°";
+    if (qEl) qEl.textContent = p.q;
+    if (tagEl) tagEl.textContent = p.tag;
+    if (labelEl) labelEl.innerHTML = "<b>" + w.name + "</b> — " + p.note;
+    if (ctaEl) ctaEl.href = "cielo.html#" + curId + "&el=" + curElev.toFixed(1);
   }
+
+  function drawMini() {
+    if (!mRenderer) return;
+    mRenderer.render({
+      worldId: "mars",
+      sunElevDeg: 2.8,
+      sunAzDeg: 265,
+      exposureMode: "adapted",
+      splitEarth: true,
+      camYawDeg: 260,
+      camPitchDeg: 9.0,
+      fovYDeg: 48
+    });
+  }
+
+  if (slEl) {
+    slEl.addEventListener("input", function (e) {
+      curElev = parseFloat(e.target.value);
+      paintHero();
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".hook-pill"), function (btn) {
+    btn.addEventListener("click", function () {
+      curId = btn.dataset.wid;
+      curElev = parseFloat(btn.dataset.el);
+      if (slEl) slEl.value = String(curElev);
+      Array.prototype.forEach.call(document.querySelectorAll(".hook-pill"), function (b) {
+        b.classList.toggle("on", b === btn);
+      });
+      paintHero();
+      loadWorldAssetsInto(curId, hRenderer, paintHero);
+    });
+  });
+
+  paintHero();
+  drawMini();
+  loadWorldAssetsInto("mars", hRenderer, paintHero);
+  loadWorldAssetsInto("mars", mRenderer, drawMini);
+  loadWorldAssetsInto("earth", mRenderer, drawMini);
+  window.addEventListener("resize", function () { paintHero(); drawMini(); });
 })();
 </script>
 </body>

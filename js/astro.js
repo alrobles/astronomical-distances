@@ -48,19 +48,26 @@
       groundAlbedo: [0.115, 0.106, 0.094],
       hasStarsDaytime: true,
       hasCorona: true,
+      station: {
+        stationId: "mercury_90w", profileId: "mercury", demId: "mercury_90w",
+        stationName: "Cuenca ecuatorial 90,85° O · MESSENGER MLA+MDIS",
+        defaultYawDeg: 90.0,
+        pdsId: "Mercury_Messenger_USGS_DEM_Global_665m_v2",
+        provenanceNote: "82,3 % altimetría láser/estéreo MESSENGER (665 m/px); 17,7 % micro-cráteres < 50 m sintetizados"
+      },
       layers: [],
-      summary: "Sin atmósfera apreciable: el cielo es negro incluso a mediodía, las sombras son cuchillas y el Sol abarca entre 1,14° (afelio) y 1,73° (perihelio), con hasta 10,6 veces la irradiancia terrestre."
+      summary: "Sin atmósfera apreciable: el cielo es negro incluso a mediodía, las penumbras solares miden 30,3 m a 1 km (128× más anchas que en Plutón) y el Sol abarca hasta 1,73° en perihelio."
     },
     {
       id: "venus_surface",
       name: "Venus · Superficie",
-      subtitle: "0 km · 92 bar de CO₂ bajo el manto de H₂SO₄",
+      subtitle: "0 km · Pie de Maxwell Montes (92 bar de CO₂ bajo H₂SO₄)",
       shortLabel: "0,72 au · 0 km",
       aAU: 0.723332,
       ecc: 0.006772,
       radiusKm: 6051.8,
       obsAltKm: 0.0017,
-      topAltKm: 90.0,
+      topAltKm: 105.0,
       pressureBar: 92.0,
       gravityMs2: 8.87,
       orbPeriodDays: 224.701,
@@ -69,11 +76,19 @@
       groundAlbedo: [0.09, 0.06, 0.03],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "venus_maxwell_foot", profileId: "venus_column", demId: "venus_maxwell_foot",
+        stationName: "Llanura al pie de Maxwell Montes · Magellan GTDR",
+        defaultYawDeg: 15.0,
+        pdsId: "MGN-V-RDRS-5-GDR-TOPOGRAPHIC-V1.0",
+        provenanceNote: "82,3 % altímetro radar Magellan (4,6 km/px, 9,4 km de desnivel); 17,7 % lajas basálticas tipo Venera sintetizadas"
+      },
       layers: [
         { kind: "exp", mode: "rayleigh", tau: [2.10, 4.15, 9.25], w0: [0.998, 0.992, 0.945], scaleKm: 15.9 },
-        { kind: "gauss", mode: "mie", tau: [30.0, 31.5, 34.0], w0: [0.9985, 0.9965, 0.978], g1: [0.76, 0.76, 0.77], g2: -0.20, alpha: 0.92, centerKm: 56.5, sigmaKm: 6.2 }
+        { kind: "gauss", mode: "mie", tau: [30.0, 31.5, 34.0], w0: [0.9985, 0.9965, 0.978], g1: [0.76, 0.76, 0.77], g2: -0.20, alpha: 0.92, centerKm: 56.5, sigmaKm: 6.2 },
+        { kind: "exp", mode: "mie", tau: [0.06, 0.08, 0.14], w0: [0.99, 0.98, 0.88], g1: [0.72, 0.72, 0.74], g2: -0.18, alpha: 0.90, scaleKm: 4.5, baseKm: 68.0 }
       ],
-      summary: "El haz solar directo se extingue por completo (τ > 32): no hay disco solar ni sombras duras, sino una bóveda difusa ámbar-anaranjada (~5–10 klx, Venera 11/12) por dispersión múltiple y absorción en el azul."
+      summary: "Columna venusina unificada (0–105 km) vista a 0 km: el haz directo se extingue por completo (τ > 32) y deja una bóveda difusa ámbar-anaranjada (~5–10 klx, Venera 11/12) frente a la mole de Maxwell Montes."
     },
     {
       id: "venus_clouds",
@@ -84,7 +99,7 @@
       ecc: 0.006772,
       radiusKm: 6051.8,
       obsAltKm: 55.0,
-      topAltKm: 95.0,
+      topAltKm: 105.0,
       pressureBar: 0.53,
       gravityMs2: 8.71,
       orbPeriodDays: 224.701,
@@ -93,11 +108,19 @@
       groundAlbedo: [0.09, 0.06, 0.03],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "venus_clouds_55", profileId: "venus_column", specId: "venus_clouds", demId: null,
+        stationName: "Estación intranube a 55 km (0,53 bar) · Columna común Venus",
+        defaultYawDeg: 0.0,
+        pdsId: "Pioneer Venus / Venera Cloud Profile",
+        provenanceNote: "Estación atmosférica en la misma columna unificada (0–105 km) que 0 km y 72 km; sin superficie sólida"
+      },
       layers: [
         { kind: "exp", mode: "rayleigh", tau: [2.10, 4.15, 9.25], w0: [0.998, 0.992, 0.945], scaleKm: 15.9 },
-        { kind: "gauss", mode: "mie", tau: [30.0, 31.5, 34.0], w0: [0.9985, 0.9965, 0.978], g1: [0.76, 0.76, 0.77], g2: -0.20, alpha: 0.92, centerKm: 56.5, sigmaKm: 6.2 }
+        { kind: "gauss", mode: "mie", tau: [30.0, 31.5, 34.0], w0: [0.9985, 0.9965, 0.978], g1: [0.76, 0.76, 0.77], g2: -0.20, alpha: 0.92, centerKm: 56.5, sigmaKm: 6.2 },
+        { kind: "exp", mode: "mie", tau: [0.06, 0.08, 0.14], w0: [0.99, 0.98, 0.88], g1: [0.72, 0.72, 0.74], g2: -0.18, alpha: 0.90, scaleKm: 4.5, baseKm: 68.0 }
       ],
-      summary: "A 55 km estás inmerso dentro del banco de ácido sulfúrico: queda τ ≈ 18 por encima y otra masa nubosa por debajo que devuelve luz difusa ascendente; el Sol es un resplandor difuso sin bordes nítidos."
+      summary: "A 55 km dentro de la misma columna unificada estás inmerso en el banco de H₂SO₄: queda τ ≈ 18 por encima y otra masa nubosa debajo que devuelve intensa luz difusa ascendente."
     },
     {
       id: "venus_top",
@@ -114,25 +137,32 @@
       orbPeriodDays: 224.701,
       rotPeriodDays: -243.025,
       terrainType: "cloud_deck",
-      lowerDeckKm: 68.0,
-      groundAlbedo: [0.84, 0.80, 0.68],
+      groundAlbedo: [0.09, 0.06, 0.03],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "venus_top_72", profileId: "venus_column", specId: "venus_top", demId: null,
+        stationName: "Cima de nubes a 72 km (0,03 bar) · Columna común Venus",
+        defaultYawDeg: 0.0,
+        pdsId: "Akatsuki / Venus Express Cloud-Top Profile",
+        provenanceNote: "Observador a 72 km sobre la misma columna unificada (0–105 km); el manto nuboso inferior refleja ~78 % de la luz"
+      },
       layers: [
-        { kind: "exp", mode: "rayleigh", tau: [2.10, 4.15, 9.25], w0: [0.999, 0.998, 0.990], scaleKm: 15.9 },
+        { kind: "exp", mode: "rayleigh", tau: [2.10, 4.15, 9.25], w0: [0.998, 0.992, 0.945], scaleKm: 15.9 },
+        { kind: "gauss", mode: "mie", tau: [30.0, 31.5, 34.0], w0: [0.9985, 0.9965, 0.978], g1: [0.76, 0.76, 0.77], g2: -0.20, alpha: 0.92, centerKm: 56.5, sigmaKm: 6.2 },
         { kind: "exp", mode: "mie", tau: [0.06, 0.08, 0.14], w0: [0.99, 0.98, 0.88], g1: [0.72, 0.72, 0.74], g2: -0.18, alpha: 0.90, scaleKm: 4.5, baseKm: 68.0 }
       ],
-      summary: "Por encima de 70 km el techo de nubes actúa como un mar reflectante (albedo ~0,80) y sobre ti solo queda CO₂ tenue y neblina submicrónica: el Sol (44') brilla casi el doble de intenso que en la Tierra."
+      summary: "A 72 km en la misma columna de Venus, el banco principal de H₂SO₄ queda debajo como un mar reflectante brillante y sobre ti solo resta CO₂ tenue: el Sol de 44' brilla nítido."
     },
     {
       id: "earth",
       name: "Tierra",
-      subtitle: "Nivel del mar · N₂/O₂ (1013 hPa), aerosol y ozono Chappuis",
+      subtitle: "Costa volcánica de Hawái · Horizonte Pacífico, N₂/O₂ y ozono Chappuis",
       shortLabel: "1,00 au",
       aAU: 1.000000,
       ecc: 0.0167086,
       radiusKm: 6371.0,
-      obsAltKm: 0.0017,
+      obsAltKm: 0.0022,
       topAltKm: 85.0,
       pressureBar: 1.013,
       gravityMs2: 9.81,
@@ -142,22 +172,29 @@
       groundAlbedo: [0.14, 0.17, 0.12],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "earth_hawaii", profileId: "earth", demId: "earth_hawaii",
+        stationName: "Costa oriental de Hawái (Puna) · USGS 3DEP + Océano Cox–Munk",
+        defaultYawDeg: 88.0,
+        pdsId: "USGS 3DEP / NOAA Coastal DEM (36 m/px)",
+        provenanceNote: "100 % topografía costera medida USGS 3DEP; oleaje oceánico paramétrico de Cox–Munk"
+      },
       layers: [
         { kind: "exp", mode: "rayleigh", tau: [0.0493, 0.0973, 0.2213], w0: [1.0, 1.0, 1.0], scaleKm: 8.4 },
         { kind: "exp", mode: "mie", tau: [0.064, 0.080, 0.104], w0: [0.95, 0.95, 0.94], g1: [0.68, 0.68, 0.68], g2: -0.20, alpha: 0.92, scaleKm: 1.4 },
         { kind: "gauss", mode: "abs", tau: [0.021, 0.028, 0.003], w0: [0.0, 0.0, 0.0], centerKm: 22.0, sigmaKm: 5.5 }
       ],
-      summary: "Nuestra referencia: dispersión molecular λ⁻⁴ de N₂/O₂ que tiñe el cenit de azul, disco solar de ~32' (0,53°) y banda de Chappuis del ozono estratosférico que preserva el azul profundo al anochecer."
+      summary: "Estación de referencia en la costa volcánica oriental de Hawái mirando al Pacífico: dispersión λ⁻⁴ de N₂/O₂, reflejo marino de Cox–Munk y absorción de Chappuis del ozono estratosférico."
     },
     {
       id: "mars",
       name: "Marte",
-      subtitle: "Superficie · 6,1 hPa de CO₂ y polvo fino de óxido de hierro",
+      subtitle: "Cráter Gale frente al Monte Sharp (5 500 m) · Ocaso azul sol 956",
       shortLabel: "1,52 au",
       aAU: 1.523679,
       ecc: 0.0934,
       radiusKm: 3389.5,
-      obsAltKm: 0.0017,
+      obsAltKm: 0.00175,
       topAltKm: 65.0,
       pressureBar: 0.0061,
       gravityMs2: 3.72,
@@ -167,11 +204,18 @@
       groundAlbedo: [0.25, 0.14, 0.07],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "mars_gale", profileId: "mars", demId: "mars_gale",
+        stationName: "Cráter Gale frente a Aeolis Mons (Monte Sharp) · HRSC+MOLA 200 m",
+        defaultYawDeg: 135.0,
+        pdsId: "Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2 (USGS)",
+        provenanceNote: "100 % relieve medido HRSC+MOLA (5 148 m de desnivel real); aureola calibrada con Curiosity Mastcam sol 956"
+      },
       layers: [
         { kind: "exp", mode: "rayleigh", tau: [0.0005, 0.0010, 0.0023], w0: [1.0, 1.0, 1.0], scaleKm: 10.8 },
         { kind: "exp", mode: "mie", tau: [0.54, 0.57, 0.60], w0: [0.92, 0.85, 0.72], g1: [0.71, 0.77, 0.85], g2: -0.25, alpha: 0.91, scaleKm: 11.2 }
       ],
-      summary: "El Sol mide ~21' (dos tercios del terrestre). El polvo de hematita absorbe el azul y vuelve ocre el cielo diurno, pero al ponerse el Sol su pico de difracción frontal es más estrecho en 450 nm y tiñe de azul la aureola solar."
+      summary: "Desde la cuenca del cráter Gale frente a los 5,15 km del Monte Sharp: el polvo de hematita tiñe de ocre la bóveda diurna, pero su difracción frontal más estrecha en el azul enciende el célebre atardecer azul."
     },
     {
       id: "jupiter",
@@ -191,6 +235,13 @@
       groundAlbedo: [0.72, 0.65, 0.52],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "jupiter_1bar", profileId: "jupiter", demId: null,
+        stationName: "Estación isobárica 1 bar (Borde SEB) · Hubble OPAL",
+        defaultYawDeg: 0.0,
+        pdsId: "HST OPAL / Galileo Probe Profile",
+        provenanceNote: "Estación atmosférica a 1 bar sobre nubes zonales de NH₃; sin superficie sólida"
+      },
       layers: [
         { kind: "exp", mode: "rayleigh", tau: [0.038, 0.075, 0.170], w0: [1.0, 1.0, 1.0], scaleKm: 27.0 },
         { kind: "exp", mode: "mie", tau: [0.22, 0.25, 0.32], w0: [0.97, 0.93, 0.82], g1: [0.70, 0.72, 0.74], g2: -0.20, alpha: 0.88, scaleKm: 16.0 }
@@ -200,7 +251,7 @@
     {
       id: "europa",
       name: "Europa",
-      subtitle: "Llanura helada sin atmósfera · órbita joviana a 5,20 au",
+      subtitle: "Caos y crestas de hielo en Rhadamanthys Linea · 5,20 au",
       shortLabel: "5,20 au · hielo",
       aAU: 5.2044,
       ecc: 0.0489,
@@ -215,13 +266,20 @@
       groundAlbedo: [0.64, 0.67, 0.70],
       hasStarsDaytime: true,
       hasCorona: true,
+      station: {
+        stationId: "europa_rhadamanthys", profileId: "europa", demId: "europa_rhadamanthys",
+        stationName: "Rhadamanthys Linea · Galileo SSI + Estéreo USGS",
+        defaultYawDeg: 90.0,
+        pdsId: "Europa_Voyager_GalileoSSI_global_mosaic_500m",
+        provenanceNote: "95,5 % relieve derivado de reflectancia Galileo SSI acotada (±140 m); 4,5 % crestas métricas de hielo sintetizadas"
+      },
       layers: [],
-      summary: "Sobre la corteza de hielo de agua de Europa el cielo es negro estrellado, la corona solar es visible a simple vista alrededor de un disco de 6,1' y el terreno helado devuelve un brillo frío azulado."
+      summary: "Sobre las crestas translúcidas de hielo de agua en Rhadamanthys Linea el cielo es negro estrellado, la corona solar rodea un disco de 6,1' y el hielo devuelve dispersión subsuperficial fría."
     },
     {
       id: "saturn",
       name: "Saturno · 1 bar",
-      subtitle: "28°N mirando al sur · arco ecuatorial de los anillos A, B y C",
+      subtitle: "28°N mirando al sur · arco ecuatorial y sombras de los anillos A, B y C",
       shortLabel: "9,58 au",
       aAU: 9.5826,
       ecc: 0.0565,
@@ -238,21 +296,28 @@
       groundAlbedo: [0.76, 0.69, 0.50],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "saturn_28n", profileId: "saturn", demId: null,
+        stationName: "Estación isobárica 1 bar a 28° N · Anillos Cassini UVIS",
+        defaultYawDeg: 0.0,
+        pdsId: "Cassini UVIS/VIMS Ring Optical Depth + HST OPAL",
+        provenanceNote: "Geometría exacta de anillos C, B, Cassini, A y Encke con sombra del planeta; cubierta nubosa volumétrica"
+      },
       layers: [
         { kind: "exp", mode: "rayleigh", tau: [0.042, 0.083, 0.188], w0: [1.0, 1.0, 1.0], scaleKm: 59.5 },
         { kind: "exp", mode: "mie", tau: [0.28, 0.32, 0.42], w0: [0.98, 0.94, 0.80], g1: [0.72, 0.73, 0.75], g2: -0.20, alpha: 0.90, scaleKm: 32.0 }
       ],
-      summary: "Desde 28°N mirando hacia el ecuador (sur), los anillos A, la división de Cassini y el anillo B se arquean sobre el Sol de 3,3', atenuando su luz directa cuando la elevación coincide con el plano anular."
+      summary: "Desde 28°N mirando al ecuador, los anillos A, la división de Cassini y el anillo B se arquean frente al Sol de 3,3' mientras el globo de Saturno proyecta su cono de sombra sobre el arco anular."
     },
     {
       id: "titan",
       name: "Titán · Superficie",
-      subtitle: "1,47 bar de N₂ y triple capa fotoquímica de tolinas (Huygens DISR)",
+      subtitle: "Sitio Huygens DISR (Adiri / Shangri-La) · 1,47 bar y tolinas",
       shortLabel: "9,58 au · luna",
       aAU: 9.5826,
       ecc: 0.0565,
       radiusKm: 2574.7,
-      obsAltKm: 0.0017,
+      obsAltKm: 0.0015,
       topAltKm: 320.0,
       pressureBar: 1.467,
       gravityMs2: 1.352,
@@ -262,13 +327,20 @@
       groundAlbedo: [0.16, 0.11, 0.05],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "titan_huygens", profileId: "titan", demId: "titan_huygens",
+        stationName: "Sitio de aterrizaje Huygens DISR · Adiri / Shangri-La",
+        defaultYawDeg: 35.0,
+        pdsId: "ESA/NASA Huygens DISR (Soderblom et al. 2007) + Cassini ISS",
+        provenanceNote: "Albedo regional Cassini ISS medido; relieve paramétrico de paleocauces y colinas (~125 m) calibrado con rangos publicados de Huygens DISR"
+      },
       layers: [
         { kind: "exp", mode: "rayleigh", tau: [0.32, 0.63, 1.42], w0: [0.96, 0.99, 1.0], scaleKm: 21.0 },
         { kind: "slab", mode: "mie", tau: [2.75, 3.45, 4.55], w0: [0.94, 0.85, 0.62], g1: [0.74, 0.76, 0.79], g2: -0.18, alpha: 0.88, minKm: 0.0, maxKm: 30.0 },
         { kind: "slab", mode: "mie", tau: [2.25, 3.05, 4.45], w0: [0.93, 0.82, 0.56], g1: [0.76, 0.79, 0.83], g2: -0.15, alpha: 0.90, minKm: 30.0, maxKm: 80.0 },
         { kind: "exp",  mode: "mie", tau: [1.04, 1.61, 2.67], w0: [0.90, 0.78, 0.50], g1: [0.78, 0.82, 0.86], g2: -0.12, alpha: 0.92, scaleKm: 45.0, baseKm: 80.0 }
       ],
-      summary: "La neblina orgánica de tolinas medida por la sonda Huygens suma τ ≈ 6 en rojo y τ ≈ 11,7 en azul: extingue casi todo el azul y sumerge el paisaje en un crepúsculo cobrizo (~150–250 lx a mediodía)."
+      summary: "En el lecho de guijarros de hielo donde posó la sonda Huygens, la neblina de tolinas y las bandas de CH₄ sumergen las colinas de Adiri en un crepúsculo cobrizo (~180 lx a mediodía)."
     },
     {
       id: "uranus",
@@ -288,12 +360,19 @@
       groundAlbedo: [0.35, 0.68, 0.74],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "uranus_1bar", profileId: "uranus", demId: null,
+        stationName: "Estación isobárica 1 bar · Karkoschka CH₄ + OPAL",
+        defaultYawDeg: 0.0,
+        pdsId: "Karkoschka (1998) CH₄ + HST OPAL",
+        provenanceNote: "Estación atmosférica a 1 bar con bandas vibracionales de metano (correlated-k)"
+      },
       layers: [
         { kind: "exp", mode: "rayleigh", tau: [0.055, 0.110, 0.250], w0: [1.0, 1.0, 1.0], scaleKm: 27.7 },
         { kind: "exp", mode: "abs", tau: [1.45, 0.24, 0.015], w0: [0.0, 0.0, 0.0], scaleKm: 18.0 },
         { kind: "exp", mode: "mie", tau: [0.26, 0.27, 0.29], w0: [0.98, 0.98, 0.97], g1: [0.70, 0.70, 0.71], g2: -0.20, alpha: 0.88, scaleKm: 15.0 }
       ],
-      summary: "A 19,2 au el Sol mide 1,67' (cerca del límite de agudeza del ojo humano) y aporta 3,7 W/m². El metano gaseoso devora los fotones de 650 nm y tiñe la bóveda de cian verdoso."
+      summary: "A 19,2 au el Sol mide 1,67' (cerca del límite de agudeza del ojo humano) y aporta 3,7 W/m². Las bandas de metano absorben 619 y 727 nm tiñendo la bóveda de cian."
     },
     {
       id: "neptune",
@@ -313,17 +392,24 @@
       groundAlbedo: [0.18, 0.46, 0.76],
       hasStarsDaytime: false,
       hasCorona: false,
+      station: {
+        stationId: "neptune_1bar", profileId: "neptune", demId: null,
+        stationName: "Estación isobárica 1 bar · Irwin et al. (2022) + OPAL",
+        defaultYawDeg: 0.0,
+        pdsId: "Irwin et al. (2022) / HST OPAL",
+        provenanceNote: "Estación atmosférica a 1 bar con absorción profunda de CH₄ y neblina tenue"
+      },
       layers: [
         { kind: "exp", mode: "rayleigh", tau: [0.062, 0.122, 0.278], w0: [1.0, 1.0, 1.0], scaleKm: 20.3 },
         { kind: "exp", mode: "abs", tau: [2.35, 0.38, 0.022], w0: [0.0, 0.0, 0.0], scaleKm: 15.0 },
         { kind: "exp", mode: "mie", tau: [0.11, 0.12, 0.13], w0: [0.98, 0.98, 0.97], g1: [0.70, 0.70, 0.71], g2: -0.20, alpha: 0.88, scaleKm: 12.0 }
       ],
-      summary: "A 30,1 au (900 veces menos energía por m² que en la Tierra), el Sol mide apenas 1,06': un alfiler cegador de magnitud −19,35 (~360 lunas llenas) sobre un cielo azul cobalto profundo."
+      summary: "A 30,1 au (900 veces menos energía por m² que en la Tierra), el Sol mide apenas 1,06': un alfiler cegador de magnitud −19,35 (~360 lunas llenas) sobre azul cobalto profundo."
     },
     {
       id: "pluto",
       name: "Plutón",
-      subtitle: "Sputnik Planitia · hielo de N₂ y tenue bruma azulada (New Horizons)",
+      subtitle: "Margen de Sputnik Planitia frente a Al-Idrisi Montes (New Horizons)",
       shortLabel: "39,5 au",
       aAU: 39.482,
       ecc: 0.2488,
@@ -338,10 +424,17 @@
       groundAlbedo: [0.46, 0.40, 0.33],
       hasStarsDaytime: true,
       hasCorona: true,
+      station: {
+        stationId: "pluto_sputnik", profileId: "pluto", demId: "pluto_sputnik",
+        stationName: "Sputnik Planitia frente a Al-Idrisi Montes · Schenk 2018 (300 m)",
+        defaultYawDeg: 255.0,
+        pdsId: "NH-P/PSA-LORRI/MVIC-5-GEOPHYS-V1.0 (300 m DEM)",
+        provenanceNote: "100 % DEM estéreo LORRI/MVIC de New Horizons (1 621 m de relieve medido); estratos de bruma radiales"
+      },
       layers: [
         { kind: "exp", mode: "mie", tau: [0.006, 0.010, 0.018], w0: [0.96, 0.96, 0.95], g1: [0.70, 0.74, 0.78], g2: -0.15, alpha: 0.90, scaleKm: 50.0 }
       ],
-      summary: "Entre 29,7 au (perihelio) y 49,3 au (afelio), el Sol mide 0,65'–1,08' (no resuelto por el ojo humano sin óptica), pero sigue dando 52–145 lx a mediodía: como una sala bien iluminada bajo estrellas visibles."
+      summary: "Frente a los bloques de hielo de agua de Al-Idrisi Montes junto a Sputnik Planitia: el Sol de 0,81' proyecta sombras quirúrgicas de 24 cm de penumbra a 1 km bajo finas capas de bruma azulada."
     }
   ];
 

@@ -311,3 +311,218 @@ aside.sim-side h2:first-child { margin-top: 0; }
   button, .wtab { min-height: 44px; justify-content: center; }
   .seg button { min-height: 40px; padding: 8px 11px; }
 }
+
+/* ===================== MODO CONTEMPLACIÓN + CAJÓN DE INSTRUMENTOS (v2.0) ===================== */
+body.obs-body {
+  overflow: hidden;
+  background: var(--space);
+  height: 100svh;
+}
+
+.obs-shell {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #030508;
+  overflow: hidden;
+}
+
+.obs-top-float {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  pointer-events: none;
+  z-index: 14;
+}
+
+.obs-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+
+.glass-pill {
+  background: rgba(8, 12, 18, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(161, 185, 211, 0.22);
+  border-radius: var(--pill);
+  padding: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+}
+
+.glass-pill.seg button {
+  background: transparent;
+  border: 0;
+  border-radius: var(--pill);
+  margin: 0;
+  padding: 5px 12px;
+  font-size: 12.2px;
+  color: var(--muted);
+}
+
+.glass-pill.seg button:hover {
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.glass-pill.seg button.on {
+  background: var(--fg);
+  color: #05070b;
+  font-weight: 600;
+}
+
+.btn-glass {
+  background: rgba(8, 12, 18, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(161, 185, 211, 0.24);
+  border-radius: var(--pill);
+  padding: 6px 13px;
+  font-size: 12.2px;
+  color: var(--fg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.btn-glass:hover {
+  background: rgba(22, 29, 41, 0.92);
+  border-color: rgba(161, 185, 211, 0.42);
+}
+
+.btn-glass.active-prov {
+  border-color: var(--green);
+  background: rgba(18, 46, 34, 0.88);
+  color: #b2f2bb;
+}
+
+.obs-dock {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 15;
+  background: rgba(8, 12, 18, 0.84);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(161, 185, 211, 0.22);
+  border-radius: 16px;
+  padding: 8px 12px 9px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.62);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.obs-dock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+
+.obs-moment-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.obs-moment-bar label {
+  font-size: 12.2px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.obs-moment-bar input[type="range"] {
+  max-width: 240px;
+}
+
+.obs-dock-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.obs-world-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.obs-world-strip .wtab {
+  flex: 0 0 auto;
+  min-width: 92px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(22, 27, 34, 0.88);
+}
+
+.obs-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(432px, 100vw);
+  z-index: 26;
+  background: rgba(11, 15, 22, 0.95);
+  backdrop-filter: blur(18px);
+  border-left: 1px solid var(--line2);
+  box-shadow: -16px 0 42px rgba(0, 0, 0, 0.68);
+  transform: translateX(102%);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow-y: auto;
+  padding: 14px 16px 28px;
+  font-size: 13.4px;
+  line-height: 1.5;
+}
+
+.obs-drawer.open {
+  transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-drawer { transition: none; }
+}
+
+.obs-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line2);
+  position: sticky;
+  top: -14px;
+  background: rgba(11, 15, 22, 0.96);
+  z-index: 3;
+  padding-top: 4px;
+}
+
+.obs-drawer h2 {
+  font-family: var(--serif);
+  font-size: 15.8px;
+  margin: 15px 0 7px;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.inst-card {
+  background: rgba(17, 24, 35, 0.86);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 10px 11px;
+  margin: 8px 0;
+}

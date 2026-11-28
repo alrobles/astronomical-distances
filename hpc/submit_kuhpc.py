@@ -19,9 +19,14 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 SCENE_ORDER = ("mercury", "venus_clouds", "earth", "mars", "saturn", "neptune", "pluto")
+PANO_SCENE_ORDER = (
+    "mercury", "venus_surface", "venus_clouds", "venus_top", "earth", "mars",
+    "jupiter", "europa", "saturn", "titan", "uranus", "neptune", "pluto",
+)
 
 DEFAULT_EXCLUDE_GPU = (
     "r06r06n01,r06r08n01,r06r10n01,r06r16n01,r06r18n01,r06r20n01,r06r26n01,r06r28n01,r06r30n01,"
@@ -274,6 +279,97 @@ def cmd_fetch(args: argparse.Namespace) -> None:
     print(f"Encoded {len(manifest)} verified scenes into {args.assets_dir}")
 
 
+def build_pano_sbatch_script(
+    remote_dir: str,
+    blender_bin: str,
+    account: str,
+    partition: str,
+    pano_width: int,
+    pano_samples: int,
+    hero_samples: int,
+) -> str:
+    """Generate 13-task Slurm array script for 360-deg OpenEXR panoramas + 1080p heroes."""
+    scenes_bash = " ".join(PANO_SCENE_ORDER)
+    max_idx = len(PANO_SCENE_ORDER) - 1
+    return "\n".join([
+        "#!/usr/bin/env bash",
+        "#SBATCH --job-name=astro-pano360",
+        f"#SBATCH --account={account}",
+        f"#SBATCH --partition={partition}",
+        "#SBATCH --time=01:15:00",
+        "#SBATCH --cpus-per-task=24",
+        "#SBATCH --mem=32G",
+        f"#SBATCH --array=0-{max_idx}",
+        f"#SBATCH --exclude={DEFAULT_EXCLUDE_CPU}",
+        f"#SBATCH --output={remote_dir}/logs/%x_%A_%a.out",
+        f"#SBATCH --error={remote_dir}/logs/%x_%A_%a.err",
+        "",
+        "set -euo pipefail",
+        f"SCENES=({scenes_bash})",
+        'SCENE="${SCENES[$SLURM_ARRAY_TASK_ID]}"',
+        f"REMOTE={shlex.quote(remote_dir)}",
+        f"BLENDER={shlex.quote(blender_bin)}",
+        'echo "[astro-pano360] rendering $SCENE on $(hostname)"',
+        '"$BLENDER" -b -noaudio -t 24 --python-exit-code 1 --python "$REMOTE/cycles_panorama_worker.py" -- \\',
+        '  --scene "$SCENE" --dem-dir "$REMOTE/dem" --out-dir "$REMOTE/panos" --force-cpu \\',
+        f"  --pano-width {pano_width} --pano-samples {pano_samples} --hero-samples {hero_samples}",
+        "",
+    ])
+
+
+def cmd_submit_panos(args: argparse.Namespace) -> None:
+    """Upload DEM binaries + 360 panorama worker to HPC scratch and submit 13-task Slurm array."""
+    hpc_dir = Path(__file__).resolve().parent
+    worker_src = hpc_dir / "cycles_panorama_worker.py"
+    sbatch_text = build_pano_sbatch_script(
+        remote_dir=args.remote_dir,
+        blender_bin=args.blender_bin,
+        account=args.account,
+        partition=args.partition,
+        pano_width=args.pano_width,
+        pano_samples=args.pano_samples,
+        hero_samples=args.hero_samples,
+    )
+    local_sbatch = hpc_dir / f".work_astro_pano.{os.getpid()}.sbatch"
+    local_sbatch.write_text(sbatch_text, encoding="utf-8")
+    quoted_remote = shlex.quote(args.remote_dir)
+    try:
+        run_checked(["ssh", args.ssh_host, f"mkdir -p {quoted_remote}/logs {quoted_remote}/dem {quoted_remote}/panos"])
+        run_checked(["rsync", "-az", f"{args.dem_dir}/", f"{args.ssh_host}:{args.remote_dir}/dem/"])
+        run_checked(["scp", str(worker_src), str(local_sbatch), f"{args.ssh_host}:{args.remote_dir}/"])
+        out = run_checked([
+            "ssh",
+            args.ssh_host,
+            f"cd {quoted_remote} && mv {shlex.quote(local_sbatch.name)} astro_pano360.sbatch && sbatch astro_pano360.sbatch",
+        ])
+        print(out.strip())
+    finally:
+        if local_sbatch.exists():
+            local_sbatch.unlink()
+
+
+def cmd_fetch_panos(args: argparse.Namespace) -> None:
+    """Fetch rendered OpenEXR 360 panoramas from HPC and encode Dual-WebP HDR packages."""
+    staging = args.staging_dir
+    staging.mkdir(parents=True, exist_ok=True)
+    if not args.skip_rsync:
+        if not args.remote_dir:
+            raise ValueError("--remote-dir is required unless --skip-rsync is set.")
+        run_checked(["rsync", "-az", f"{args.ssh_host}:{args.remote_dir}/panos/", f"{staging}/"])
+
+    for scene in PANO_SCENE_ORDER:
+        exr_p = staging / scene / f"{scene}_pano.exr"
+        if not exr_p.exists():
+            raise FileNotFoundError(f"Missing rendered OpenEXR panorama for {scene}: {exr_p}")
+
+    packager = Path(__file__).resolve().parent / "hdr_packager.py"
+    cmd = [args.python_bin, str(packager), "--staging-dir", str(staging), "--out-dir", str(args.assets_dir)]
+    if args.blender_bin:
+        cmd.extend(["--blender-bin", args.blender_bin])
+    out = run_checked(cmd)
+    print(out.strip())
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Manage Slurm Blender Cycles renders for astronomical-distances.")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -298,6 +394,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_fet.add_argument("--assets-dir", type=Path, default=Path("assets/renders"))
     p_fet.add_argument("--fps", type=int, default=12)
     p_fet.add_argument("--ffmpeg-bin", default=os.environ.get("FFMPEG_BIN", ""))
+
+    p_psub = sub.add_parser("submit-panos", help="Upload DEMs + worker and submit 13-scene 360 HDR Slurm array.")
+    p_psub.add_argument("--ssh-host", default=os.environ.get("HPC_SSH_HOST", "kuhpc"))
+    p_psub.add_argument("--remote-dir", default=os.environ.get("HPC_REMOTE_DIR", ""), required=not bool(os.environ.get("HPC_REMOTE_DIR")))
+    p_psub.add_argument("--blender-bin", default=os.environ.get("HPC_BLENDER_BIN", ""), required=not bool(os.environ.get("HPC_BLENDER_BIN")))
+    p_psub.add_argument("--dem-dir", type=Path, default=Path("assets/dem"))
+    p_psub.add_argument("--account", default=os.environ.get("HPC_ACCOUNT", "kbs"))
+    p_psub.add_argument("--partition", default=os.environ.get("HPC_PARTITION", "sixhour"))
+    p_psub.add_argument("--pano-width", type=int, default=4096)
+    p_psub.add_argument("--pano-samples", type=int, default=72)
+    p_psub.add_argument("--hero-samples", type=int, default=96)
+
+    p_pfet = sub.add_parser("fetch-panos", help="Fetch 360 OpenEXR panoramas and encode Dual-WebP HDR assets.")
+    p_pfet.add_argument("--ssh-host", default=os.environ.get("HPC_SSH_HOST", "kuhpc"))
+    p_pfet.add_argument("--remote-dir", default=os.environ.get("HPC_REMOTE_DIR", ""))
+    p_pfet.add_argument("--skip-rsync", action="store_true")
+    p_pfet.add_argument("--staging-dir", type=Path, required=True)
+    p_pfet.add_argument("--assets-dir", type=Path, default=Path("assets/panos"))
+    p_pfet.add_argument("--python-bin", default=sys.executable)
+    p_pfet.add_argument("--blender-bin", default=os.environ.get("BLENDER_BIN", ""))
     return ap
 
 
@@ -307,6 +423,10 @@ def main() -> None:
         cmd_submit(args)
     elif args.command == "fetch":
         cmd_fetch(args)
+    elif args.command == "submit-panos":
+        cmd_submit_panos(args)
+    elif args.command == "fetch-panos":
+        cmd_fetch_panos(args)
 
 
 if __name__ == "__main__":

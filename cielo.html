@@ -3,18 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>El cielo desde otro mundo · Ray-tracer solar y atmosférico en tiempo real</title>
-<meta name="description" content="Simulador físico en tiempo real del Sol y del cielo desde 13 escenarios del Sistema Solar: transferencia radiativa atmosférica, lupa telescópica y fotómetro en JavaScript puro.">
+<title>Observatorio planetario · El Sol, el relieve y la atmósfera desde 13 mundos</title>
+<meta name="description" content="Observatorio físico en tiempo real del Sol, la atmósfera y el relieve planetario en 13 escenarios del Sistema Solar: espectros de 41 bandas, DEMs reales NASA PDS / USGS, panoramas 360° HDR en Blender Cycles y espectrómetro en JavaScript puro.">
 <link rel="stylesheet" href="css/style.css">
 <style>
-  body { overflow: hidden; }
-  #viewportWrap {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    background: #030508;
-    overflow: hidden;
-  }
   #skyCanvas {
     width: 100%;
     height: 100%;
@@ -23,27 +15,38 @@
     touch-action: none;
   }
   #skyCanvas:active { cursor: grabbing; }
+  #skyCanvas.sun-hover { cursor: move; }
 
-  /* HUD superpuesto izquierdo */
-  #hudLeft {
+  #cineWrap {
     position: absolute;
-    top: 12px;
-    left: 14px;
-    max-width: min(420px, calc(100% - 210px));
-    pointer-events: none;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
-    z-index: 8;
+    inset: 0;
+    background: #030508;
+    z-index: 4;
+    display: grid;
+    place-items: center;
   }
-  #hudLeft .w-title {
+  #cineVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #hudStation {
+    max-width: min(470px, calc(100vw - 28px));
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.94);
+    pointer-events: none;
+  }
+  #hudStation .w-title {
     font-family: var(--serif);
-    font-size: 22px;
+    font-size: clamp(19px, 2.4vw, 24px);
     font-weight: 600;
     color: #fff;
-    line-height: 1.15;
+    line-height: 1.12;
   }
-  #hudLeft .w-sub {
+  #hudStation .w-sub {
     font-size: 12.5px;
-    color: #c9d1d9;
+    color: #d0d8e2;
     margin-top: 2px;
   }
   #hudBadgeRow {
@@ -57,267 +60,321 @@
     font-size: 11px;
     padding: 2px 8px;
     border-radius: 999px;
-    background: rgba(13, 17, 23, 0.78);
+    background: rgba(8, 12, 18, 0.78);
+    backdrop-filter: blur(8px);
     border: 1px solid rgba(161, 185, 211, 0.22);
     color: #e6edf3;
     font-variant-numeric: tabular-nums;
   }
+
+  /* Leyenda flotante de procedencia científica ¿Qué está medido? */
+  #provCard {
+    position: absolute;
+    top: 66px;
+    right: 14px;
+    width: min(355px, calc(100vw - 28px));
+    background: rgba(8, 12, 18, 0.92);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(105, 219, 124, 0.48);
+    border-radius: 12px;
+    padding: 10px 12px;
+    z-index: 16;
+    font-size: 12px;
+    line-height: 1.45;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+  .prov-swatches {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 10px;
+    margin: 7px 0;
+    font-size: 11.3px;
+    color: #dbe3ea;
+  }
+  .prov-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+
   #splitBanner {
     position: absolute;
-    top: 12px;
-    right: 204px;
+    top: 66px;
+    left: 50%;
+    transform: translateX(-50%);
     font-family: var(--mono);
     font-size: 11.5px;
-    padding: 4px 10px;
+    padding: 4px 12px;
     border-radius: 999px;
-    background: rgba(13, 17, 23, 0.85);
+    background: rgba(8, 12, 18, 0.88);
     border: 1px solid var(--gold);
     color: var(--gold);
     pointer-events: none;
-    z-index: 8;
+    z-index: 13;
+    white-space: nowrap;
   }
 
-  /* Lupa telescópica en esquina superior derecha */
-  #loupeBox {
+  /* Píldora discreta de lectura fotométrica sobre el lienzo */
+  #probeToast {
     position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 178px;
-    background: rgba(13, 17, 23, 0.88);
-    backdrop-filter: blur(8px);
-    border: 1px solid var(--line2);
+    left: 14px;
+    bottom: 114px;
+    max-width: min(520px, calc(100vw - 28px));
+    background: rgba(8, 12, 18, 0.84);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(161, 185, 211, 0.24);
     border-radius: 10px;
-    padding: 7px;
-    z-index: 10;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-  }
-  #loupeHead {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 11px;
+    padding: 6px 11px;
+    font-size: 11.8px;
     color: var(--muted);
-    margin-bottom: 5px;
+    z-index: 13;
+    pointer-events: none;
   }
-  #loupeHead b { color: var(--fg); font-family: var(--mono); }
+  #probeToast b { color: var(--fg); font-family: var(--mono); }
+
+  /* Instrumentos dentro del cajón deslizante */
+  .loupe-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
   #loupeCanvas {
-    width: 162px;
-    height: 162px;
+    width: 138px;
+    height: 138px;
+    flex: none;
     display: block;
-    border-radius: 6px;
+    border-radius: 8px;
     border: 1px solid #2b3138;
     background: #05070b;
   }
-  #loupeFoot {
-    margin-top: 5px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 4px;
-    font-size: 10.5px;
-    color: var(--muted);
-  }
-  #loupeFoot button {
-    padding: 2px 6px;
-    font-size: 10.5px;
-    min-height: 24px;
-  }
-
-  /* Tarjeta gris lambertiana 18% + Sonda clicable inferior */
-  #bottomOverlay {
-    position: absolute;
-    left: 14px;
-    bottom: 12px;
-    right: 14px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 12px;
-    pointer-events: none;
-    z-index: 8;
-  }
-  #grayCardWidget {
-    pointer-events: auto;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: rgba(13, 17, 23, 0.86);
-    backdrop-filter: blur(8px);
-    border: 1px solid var(--line2);
-    border-radius: 10px;
-    padding: 7px 11px;
-    max-width: 410px;
+  #specCanvas {
+    width: 100%;
+    height: 128px;
+    display: block;
+    border-radius: 7px;
+    border: 1px solid #2b3138;
+    background: #070a10;
+    margin-top: 6px;
   }
   #graySwatch {
-    width: 42px;
-    height: 42px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.24);
+    width: 44px;
+    height: 44px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.26);
     flex: none;
     box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.35);
   }
-  .gc-meta {
-    font-size: 11.5px;
-    line-height: 1.35;
-    color: #c9d1d9;
-  }
-  .gc-meta b { color: #fff; }
-  .gc-bars {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--gold);
-    font-variant-numeric: tabular-nums;
-  }
-  #probeReadout {
-    pointer-events: auto;
-    background: rgba(13, 17, 23, 0.86);
-    backdrop-filter: blur(8px);
-    border: 1px solid var(--line2);
-    border-radius: 8px;
-    padding: 6px 10px;
-    font-size: 11.5px;
-    color: var(--muted);
-    max-width: 390px;
-  }
-  #probeReadout b { color: var(--fg); font-family: var(--mono); }
 
-  @media (max-width: 960px) {
-    body { overflow: auto; }
-    #loupeBox { width: 136px; }
-    #loupeCanvas { width: 120px; height: 120px; }
-    #hudLeft { max-width: calc(100% - 160px); }
-    #splitBanner { right: 12px; top: auto; bottom: 96px; }
-    #bottomOverlay { flex-direction: column; align-items: flex-start; }
+  @media (max-width: 760px) {
+    #probeToast { bottom: 146px; font-size: 11px; }
+    .obs-dock { left: 8px; right: 8px; bottom: 6px; padding: 7px 9px; }
+    #hudStation .w-sub { display: none; }
   }
 </style>
 </head>
-<body>
+<body class="obs-body">
 <header class="sim-head">
   <div class="sim-toprow">
-    <h1>El Sol desde otro mundo <span>ray-tracer atmosférico y fotométrico en tiempo real</span></h1>
+    <h1>Observatorio planetario <span>arrastra el Sol o la cámara · haz clic para medir radiancia y espectro</span></h1>
     <p class="alt-nav">
       <a href="index.html">← portada</a> ·
-      <a href="cielo.html" class="cur" aria-current="page">cielo y atmósfera</a> ·
+      <a href="cielo.html" class="cur" aria-current="page">observatorio</a> ·
       <a href="escala.html">escala angular y 1/r²</a> ·
       <a href="mercurio.html">doble amanecer (Mercurio)</a> ·
-      <a href="renders.html">renders KU HPC →</a>
+      <a href="renders.html">archivo KU HPC →</a>
     </p>
   </div>
-  <div class="world-tabs" id="worldTabs" role="tablist" aria-label="Seleccionar mundo del Sistema Solar"></div>
 </header>
 
-<main class="sim-grid">
-  <section class="sim-stage" aria-label="Visor de cielo planetario">
-    <div class="toolbar">
-      <div class="seg" role="group" aria-label="Modo de respuesta de cámara u ojo">
-        <button type="button" id="expFixed" title="Misma sensibilidad fotométrica que una cámara ajustada al mediodía de la Tierra">📷 Cámara fija (Tierra)</button>
-        <button type="button" id="expAdapted" class="on" title="Simula adaptación pupilar y retiniana humana + visión mesópica por debajo de 50 lx">👁 Ojo adaptado</button>
-      </div>
-      <button type="button" id="btnSplit" aria-pressed="false" title="Parte la pantalla para comparar directamente con el cielo de la Tierra a la misma elevación solar">◫ Comparar con la Tierra</button>
-      <button type="button" id="btnCenterSun" title="Apuntar la cámara hacia la posición actual del Sol">☉ Mirar al Sol</button>
-      <span class="note" id="engineBadge" style="margin-left:auto">Motor: iniciando…</span>
-    </div>
+<main class="obs-shell" aria-label="Observatorio de cielo y relieve planetario">
+  <canvas id="skyCanvas" tabindex="0" aria-label="Cielo y relieve planetario. Arrastra el Sol para cambiar su elevación, arrastra el cielo para girar la vista, usa la rueda para hacer zoom y haz clic para medir radiancia y espectro."></canvas>
 
-    <div id="viewportWrap">
-      <canvas id="skyCanvas" tabindex="0" aria-label="Cielo simulado. Arrastra o usa las flechas del teclado para girar la vista; haz clic para medir la radiancia con el fotómetro."></canvas>
+  <div id="cineWrap" hidden>
+    <video id="cineVideo" loop muted playsinline controls preload="metadata" aria-label="Secuencia volumétrica renderizada en Blender Cycles sobre KU HPC">
+      <source id="cineSrcWebm" src="" type="video/webm">
+      <source id="cineSrcMp4" src="" type="video/mp4">
+    </video>
+  </div>
 
-      <div id="hudLeft">
-        <div class="w-title" id="hudWorldName">Tierra</div>
-        <div class="w-sub" id="hudWorldSub">Nivel del mar · 1,00 au</div>
-        <div id="hudBadgeRow">
-          <span class="hud-pill" id="pillTheta">θ☉ = 32,0'</span>
-          <span class="hud-pill" id="pillFlux">F = 1361 W/m²</span>
-          <span class="hud-pill" id="pillLux">E ≈ 108 klx</span>
-        </div>
-      </div>
-
-      <div id="splitBanner" hidden>Izquierda: mundo elegido · Derecha: Tierra (1,00 au)</div>
-
-      <div id="loupeBox" aria-label="Lupa telescópica con filtro solar neutro">
-        <div id="loupeHead">
-          <span>🔭 Telescopio solar</span>
-          <b id="loupeFovLabel">campo 2,1°</b>
-        </div>
-        <canvas id="loupeCanvas" width="162" height="162"></canvas>
-        <div id="loupeFoot">
-          <span id="loupeScaleHint">filtro ND solar</span>
-          <button type="button" id="btnLoupeZoom" title="Alternar aumento del telescopio entre 2,1° (Mercurio–Marte) y 0,18° (gigantes lejanos y Plutón)">Zoom 12×</button>
-        </div>
-      </div>
-
-      <div id="bottomOverlay">
-        <div id="grayCardWidget" title="Tarjeta gris lambertiana horizontal (reflectancia 18 %): su brillo físico cae con 1/r² y separa el haz solar directo de la luz difusa del cielo.">
-          <div id="graySwatch" aria-hidden="true"></div>
-          <div class="gc-meta">
-            <div><b>Tarjeta gris horizontal (18 %)</b> · fotómetro de suelo</div>
-            <div class="gc-bars" id="grayCardVals">Directo: — W/m² · Difuso: — W/m²</div>
-          </div>
-        </div>
-
-        <div id="probeReadout" role="status" aria-live="polite">
-          Haz clic en cualquier punto del cielo, del disco solar o del suelo para medir su radiancia física (<b>W·m⁻²·sr⁻¹</b>).
-        </div>
+  <!-- Barra superior flotante minimalista -->
+  <div class="obs-top-float">
+    <div id="hudStation">
+      <div class="w-title" id="hudWorldName">Marte</div>
+      <div class="w-sub" id="hudWorldSub">Cráter Gale frente al Monte Sharp · 1,52 au</div>
+      <div id="hudBadgeRow">
+        <span class="hud-pill" id="pillTheta">θ☉ = 21,0'</span>
+        <span class="hud-pill" id="pillFlux">F = 586 W/m²</span>
+        <span class="hud-pill" id="pillLux">E ≈ — lx</span>
+        <span class="hud-pill" id="pillAssetStatus">Cargando ADL2 + DEM…</span>
       </div>
     </div>
+
+    <div class="obs-top-actions">
+      <div class="seg glass-pill" role="group" aria-label="Modo de visualización física">
+        <button type="button" id="modeLive" class="on" aria-pressed="true" title="Ray-tracer físico en tiempo real con espectros de 41 bandas (ADL2) y DEMs de 16 bits">En vivo</button>
+        <button type="button" id="modePano" aria-pressed="false" title="Panorama equirectangular 360° HDR renderizado con micro-desplazamiento adaptativo en Blender 4.2.7 Cycles (KU HPC)">Observatorio 360°</button>
+        <button type="button" id="modeCine" aria-pressed="false" title="Secuencia cronológica volumétrica renderizada en KU HPC">Cine HPC</button>
+      </div>
+      <button type="button" class="btn-glass" id="btnProvenance" aria-pressed="false" title="Colorear el relieve según qué píxeles provienen de altimetría/estéreo medido, fotoclinometría derivada o micro-relieve sintetizado (tecla M)">¿Qué está medido?</button>
+    </div>
+  </div>
+
+  <!-- Tarjeta de procedencia instrumental (visible al activar ¿Qué está medido?) -->
+  <div id="provCard" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <strong style="color:#b2f2bb" id="provStationTitle">Procedencia de la estación</strong>
+      <button type="button" id="btnCloseProv" style="padding:1px 7px;font-size:11px">✕</button>
+    </div>
+    <div class="prov-swatches" id="provSwatches">
+      <span><i class="prov-dot" style="background:#1fd97a"></i>Medido (altímetro/estéreo)</span>
+      <span><i class="prov-dot" style="background:#2eb8f5"></i>Derivado (SSI / DISR)</span>
+      <span><i class="prov-dot" style="background:#faad1f"></i>Contexto / síntesis métrica</span>
+      <span><i class="prov-dot" style="background:#e040bf"></i>Vacío interpolado</span>
+    </div>
+    <div class="mono" style="font-size:11px;color:var(--gold);margin-bottom:4px" id="provPdsId">—</div>
+    <div style="color:#c9d1d9;font-size:11.6px" id="provNote">—</div>
+  </div>
+
+  <div id="splitBanner" hidden>Izquierda: estación elegida · Derecha: Tierra (Costa de Hawái, 1,00 au)</div>
+
+  <div id="probeToast" role="status" aria-live="polite">
+    Arrastra el <b>Sol</b> para cambiar la hora, gira el cielo o haz clic en cualquier punto para medir <b>W·m⁻²·sr⁻¹</b> y su curva espectral.
+  </div>
+
+  <!-- Muelle inferior limpio: Momento + 13 mundos + botón Instrumentos -->
+  <section class="obs-dock" aria-label="Controles rápidos de momento y mundos">
+    <div class="obs-dock-top">
+      <div class="obs-moment-bar" id="liveMomentRow">
+        <label for="slElev">☀ Momento:</label>
+        <input type="range" id="slElev" min="-4" max="75" step="0.1" value="3.2">
+        <b class="num" id="valElev" style="min-width:48px">3,2°</b>
+        <button type="button" class="preset-el" data-el="2.2" style="padding:3px 8px;font-size:11.5px">Ocaso</button>
+        <button type="button" class="preset-el" data-el="15" style="padding:3px 8px;font-size:11.5px">Tarde</button>
+        <button type="button" class="preset-el" data-el="54" style="padding:3px 8px;font-size:11.5px">Mediodía</button>
+      </div>
+
+      <div class="obs-moment-bar" id="bakedPanoRow" hidden>
+        <span class="note" style="color:var(--gold)">✦ Sol y multirrebote horneados en Blender Cycles (360° HDR)</span>
+        <button type="button" id="btnResumeLive" class="primary" style="padding:4px 11px;font-size:12px">Continuar en vivo desde esta vista →</button>
+      </div>
+
+      <div class="obs-dock-btns">
+        <button type="button" id="btnCenterSun" title="Apuntar la cámara hacia la posición actual del Sol">☉ Mirar al Sol</button>
+        <button type="button" id="btnSplit" aria-pressed="false" title="Comparar en pantalla partida con la Tierra a igual elevación solar">◫ Comparar Tierra</button>
+        <button type="button" id="btnToggleLab" class="primary" aria-expanded="false" aria-controls="labDrawer" title="Abrir telescopio solar ND, espectrómetro de 32 bandas, penumbra y telemetría (tecla I)">◉ Instrumentos / Medir</button>
+      </div>
+    </div>
+
+    <div class="obs-world-strip" id="worldTabs" role="tablist" aria-label="Seleccionar estación del Sistema Solar"></div>
   </section>
 
-  <aside class="sim-side">
-    <h2>Controles de observación</h2>
+  <!-- Cajón deslizante de Instrumentos / Laboratorio (cero reflujo del lienzo) -->
+  <aside class="obs-drawer" id="labDrawer" inert aria-label="Instrumentos astrofísicos y fotométricos">
+    <div class="obs-drawer-head">
+      <div>
+        <strong style="font-family:var(--serif);font-size:17px;color:#fff">Instrumentos y telemetría</strong>
+        <div class="note" id="engineBadge">Motor: iniciando…</div>
+      </div>
+      <button type="button" id="btnCloseLab" title="Cerrar cajón de instrumentos (Esc)">✕ Cerrar</button>
+    </div>
+
+    <!-- 1. Espectrómetro perezoso de 32 bandas (380-780 nm) -->
+    <div class="inst-card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px">
+        <strong style="font-size:12.8px;color:#fff">🌈 Espectrómetro 380–780 nm (32 bandas)</strong>
+        <span class="mono" style="font-size:11px;color:var(--gold)" id="specPeakLabel">clic en el cielo</span>
+      </div>
+      <canvas id="specCanvas" width="380" height="128" aria-label="Curva de radiancia espectral entre 380 y 780 nanómetros en el punto sondeado"></canvas>
+      <div class="note" id="specBandHint" style="margin-top:5px">Muestra <i>L<sub>λ</sub></i> (W·m⁻²·sr⁻¹·nm⁻¹) desde las teselas <code>ADL2</code> Tipo 2 precalculadas con absorción molecular.</div>
+    </div>
+
+    <!-- 2. Telescopio Solar ND -->
+    <div class="inst-card">
+      <div class="loupe-row">
+        <canvas id="loupeCanvas" width="138" height="138" aria-label="Lupa telescópica con filtro solar neutro y anillo de referencia terrestre de 32 minutos de arco"></canvas>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;color:#fff;font-size:13px">🔭 Telescopio solar ND</div>
+          <div class="mono" style="font-size:11.5px;color:var(--gold);margin:2px 0 6px" id="loupeFovLabel">campo 2,1°</div>
+          <p class="note" style="margin:0 0 8px">El anillo azul punteado marca el diámetro del Sol en la Tierra (<b>32,0'</b>). En vacío, cada punto resuelto conserva la misma radiancia superficial (Liouville).</p>
+          <button type="button" id="btnLoupeZoom" style="width:100%">Alternar Zoom 12× (10,8')</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Tarjeta gris 18% + Penumbra Solar Finita -->
+    <div class="inst-card">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div id="graySwatch" aria-hidden="true"></div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;color:#fff;font-size:12.8px">Tarjeta gris horizontal (18 %)</div>
+          <div class="mono" style="font-size:11.2px;color:var(--gold)" id="grayCardVals">Directo: — · Difuso: —</div>
+          <div class="note" id="penumbraReadout" style="margin-top:3px">Penumbra a 1 km: —</div>
+        </div>
+      </div>
+    </div>
+
+    <h2>Respuesta óptica y posición orbital</h2>
+    <div class="ctl-row" style="justify-content:space-between;flex-wrap:wrap">
+      <div class="seg" role="group" aria-label="Sensibilidad de cámara u ojo">
+        <button type="button" id="expFixed" aria-pressed="false" title="Misma exposición que una cámara calibrada al mediodía terrestre">📷 Cámara fija (⊕)</button>
+        <button type="button" id="expAdapted" class="on" aria-pressed="true" title="Adaptación pupilar y visión mesópica humana por debajo de 50 lx">👁 Ojo adaptado</button>
+      </div>
+      <div class="seg" role="group" aria-label="Transformación de tonos">
+        <button type="button" id="toneAgx" class="on" aria-pressed="true" title="Curva fílmica AgX: preserva el matiz en aureolas intensas sin virar a amarillo ni cian">AgX</button>
+        <button type="button" id="tonePbr" aria-pressed="false" title="Curva Khronos PBR Neutral para inspección colorimétrica directa">PBR Neutral</button>
+      </div>
+    </div>
 
     <div class="ctl-row">
-      <label for="slElev">Elevación solar</label>
-      <input type="range" id="slElev" min="-4" max="75" step="0.1" value="22">
-      <b class="num" id="valElev" style="min-width:52px;text-align:right">22,0°</b>
-    </div>
-    <div class="ctl-row" style="gap:5px;margin-top:2px">
-      <button type="button" class="preset-el" data-el="58">Mediodía</button>
-      <button type="button" class="preset-el" data-el="14">Tarde</button>
-      <button type="button" class="preset-el" data-el="2.2">Atardecer</button>
-      <button type="button" class="preset-el" data-el="-1.8">Crepúsculo</button>
+      <label for="slAz">Rumbo solar</label>
+      <input type="range" id="slAz" min="0" max="360" step="1" value="265">
+      <b class="num" id="valAz" style="min-width:54px;text-align:right">265°</b>
     </div>
 
     <div class="ctl-row">
       <label for="slAnom">Órbita (ν)</label>
       <input type="range" id="slAnom" min="0" max="180" step="1" value="90">
-      <b class="num" id="valAnom" style="min-width:74px;text-align:right">media</b>
+      <b class="num" id="valAnom" style="min-width:70px;text-align:right">media</b>
     </div>
     <div class="ctl-row" style="gap:5px;margin-top:2px">
-      <button type="button" class="preset-nu" data-nu="0">Perihelio (más cerca)</button>
+      <button type="button" class="preset-nu" data-nu="0">Perihelio</button>
       <button type="button" class="preset-nu" data-nu="90">Media</button>
-      <button type="button" class="preset-nu" data-nu="180">Afelio (más lejos)</button>
+      <button type="button" class="preset-nu" data-nu="180">Afelio</button>
     </div>
 
     <div class="ctl-row">
       <label for="slEV">Compensar EV</label>
       <input type="range" id="slEV" min="-4" max="4" step="0.2" value="0">
-      <b class="num" id="valEV" style="min-width:52px;text-align:right">+0,0 EV</b>
+      <b class="num" id="valEV" style="min-width:54px;text-align:right">+0,0 EV</b>
+    </div>
+
+    <div class="ctl-row">
+      <label for="slFov">Campo visual</label>
+      <input type="range" id="slFov" min="18" max="75" step="1" value="50">
+      <b class="num" id="valFov" style="min-width:54px;text-align:right">50°</b>
     </div>
 
     <h2>Telemetría astrofísica</h2>
     <div class="kv"><span>Distancia actual al Sol (<i>r</i>)</span><b id="kvDist">—</b></div>
-    <div class="kv"><span>Tiempo de viaje de la luz (<i>r/c</i>)</span><b id="kvLightTime">—</b></div>
-    <div class="kv"><span>Diámetro angular del Sol (<i>θ</i><sub>☉</sub>)</span><b id="kvTheta">—</b></div>
+    <div class="kv"><span>Tiempo de luz (<i>r/c</i>)</span><b id="kvLightTime">—</b></div>
+    <div class="kv"><span>Diámetro angular solar (<i>θ</i><sub>☉</sub>)</span><b id="kvTheta">—</b></div>
     <div class="kv"><span>Ángulo sólido (<i>Ω</i><sub>☉</sub>)</span><b id="kvOmega">—</b></div>
     <div class="kv"><span>Irradiancia exoatmosférica (<i>F</i><sub>⊥</sub>)</span><b id="kvIrr">—</b></div>
     <div class="kv"><span>Magnitud visual aparente (<i>m<sub>V</sub></i>)</span><b id="kvMag">—</b></div>
-    <div class="kv"><span>Radiancia central de ref. (canal G)</span><b id="kvSurfRad">—</b></div>
-    <div class="kv"><span>Transmitancia total al Sol (canal G)</span><b id="kvTrans">—</b></div>
+    <div class="kv"><span>Radiancia fotosférica central (550 nm)</span><b id="kvSurfRad">—</b></div>
+    <div class="kv"><span>Transmitancia directa al Sol</span><b id="kvTrans">—</b></div>
     <div class="kv"><span>Iluminancia horizontal estimada</span><b id="kvLux">—</b></div>
 
     <div class="callout" id="worldSummaryBox"></div>
-
-    <div class="explain">
-      <h2>Qué está calculando este cielo</h2>
-      <p><b>1. Dos leyes distintas para el disco y para el suelo:</b> en el vacío, la radiancia superficial de cada punto resuelto del disco solar (<i>I</i><sub>☉</sub>, en W·m⁻²·sr⁻¹) <b>no disminuye con la distancia</b> (teorema de Liouville). Lo que cae con <b>1/<i>r</i>²</b> es el ángulo sólido <i>Ω</i><sub>☉</sub> que ocupa el Sol en el cielo, y por eso la tarjeta gris del suelo recibe cada vez menos energía.</p>
-      <p><b>2. Sub-píxel sin trampa:</b> desde Urano, Neptuno o Plutón el disco solar mide menos que un píxel de tu pantalla (~1'). El shader integra analíticamente el cono solar recortado a cada píxel cuadrado sin agrandar artificialmente el Sol ni inventar energía, sumando aparte la dispersión intraocular humana.</p>
-      <p><b>3. Dispersión simple + órdenes múltiples:</b> cada rayo integra la cáscara atmosférica esférica [<i>R<sub>p</sub></i>, <i>R<sub>p</sub></i> + <i>H</i>] en tres bandas espectrales (650, 550 y 450 nm) y le suma la solución estratificada de órdenes múltiples (<i>k</i> ≥ 2). Por eso en <b>Marte</b> el polvo de hematita vuelve azulada la aureola del ocaso y en <b>Venus</b> desaparece el Sol directo pero queda una bóveda difusa ámbar.</p>
-      <p class="note">Nota de honestidad física: el color mostrado proviene de 3 bandas físicas representativas (650/550/450 nm) con mapeo de tonos ACES. Al activar <b>Comparar con la Tierra</b> se fija por defecto la misma exposición de cámara para que el contraste de brillo real sea directamente comparable.</p>
-    </div>
   </aside>
 </main>
 
 <script src="js/astro.js"></script>
 <script src="js/atmosphere.js"></script>
+<script src="js/adl_loader.js"></script>
 <script src="js/raytracer.js"></script>
 <script src="js/cielo.js"></script>
 </body>
