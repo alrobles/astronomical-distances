@@ -7,3 +7,4 @@ __pycache__/
 hpc/.work/
 hpc/logs/
 data/kuhpc_renders/slurm_logs/
+social/
