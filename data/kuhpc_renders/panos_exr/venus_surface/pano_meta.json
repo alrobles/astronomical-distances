@@ -1,0 +1,24 @@
+{
+  "scene": "venus_surface",
+  "world_id": "venus_surface",
+  "title": "Venus · Pie de Maxwell Montes (0 km, 92 bar)",
+  "dem_id": "venus_maxwell_foot",
+  "r_au": 0.7233,
+  "sin_alpha": 0.00642951,
+  "theta_sun_arcmin": 44.206,
+  "sun_elev_deg": 38.0,
+  "sun_az_deg": 20.0,
+  "hero_yaw_deg": 20.0,
+  "sun_dir_webgl": [
+    0.269516,
+    0.615661,
+    0.740488
+  ],
+  "exposure_ev": -0.2,
+  "eye_m": 1.7000000476837158,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 20,
+  "backend": "CPU"
+}

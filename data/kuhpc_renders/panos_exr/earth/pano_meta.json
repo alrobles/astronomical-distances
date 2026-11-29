@@ -1,0 +1,24 @@
+{
+  "scene": "earth",
+  "world_id": "earth",
+  "title": "Tierra · Costa volcánica de Hawái y Océano Pacífico",
+  "dem_id": "earth_hawaii",
+  "r_au": 1.0,
+  "sin_alpha": 0.00465047,
+  "theta_sun_arcmin": 31.974,
+  "sun_elev_deg": 6.5,
+  "sun_az_deg": 88.0,
+  "hero_yaw_deg": 88.0,
+  "sun_dir_webgl": [
+    0.992967,
+    0.113203,
+    0.034675
+  ],
+  "exposure_ev": -0.5,
+  "eye_m": 2.200000047683716,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 8,
+  "backend": "CPU"
+}

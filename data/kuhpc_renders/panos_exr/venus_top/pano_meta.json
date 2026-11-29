@@ -1,0 +1,24 @@
+{
+  "scene": "venus_top",
+  "world_id": "venus_top",
+  "title": "Venus · Cima del manto nuboso (72 km)",
+  "dem_id": null,
+  "r_au": 0.7233,
+  "sin_alpha": 0.00642951,
+  "theta_sun_arcmin": 44.206,
+  "sun_elev_deg": 18.0,
+  "sun_az_deg": 0.0,
+  "hero_yaw_deg": 0.0,
+  "sun_dir_webgl": [
+    0.0,
+    0.309017,
+    0.951057
+  ],
+  "exposure_ev": -1.6,
+  "eye_m": 1.75,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 8,
+  "backend": "CPU"
+}

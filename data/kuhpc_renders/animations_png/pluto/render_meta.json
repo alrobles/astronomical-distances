@@ -1,0 +1,15 @@
+{
+  "scene": "pluto",
+  "title": "Plutón · Montes de hielo de N₂ y bruma azul tenue",
+  "r_au_ref": 39.482,
+  "theta_sun_arcmin": 0.81,
+  "exposure_ev": 9.3,
+  "view_transform": "AgX",
+  "loop_mode": "pingpong",
+  "backend": "CPU",
+  "frames": 24,
+  "samples": 48,
+  "vol_bounces": 6,
+  "elev_deg_first": 12.5,
+  "elev_deg_last": 3.8
+}

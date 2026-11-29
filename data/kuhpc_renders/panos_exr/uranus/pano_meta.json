@@ -1,0 +1,24 @@
+{
+  "scene": "uranus",
+  "world_id": "uranus",
+  "title": "Urano · 1 bar y absorción cian de metano (CH₄)",
+  "dem_id": null,
+  "r_au": 19.1913,
+  "sin_alpha": 0.00024232,
+  "theta_sun_arcmin": 1.666,
+  "sun_elev_deg": 14.0,
+  "sun_az_deg": 0.0,
+  "hero_yaw_deg": 0.0,
+  "sun_dir_webgl": [
+    0.0,
+    0.241922,
+    0.970296
+  ],
+  "exposure_ev": 7.6,
+  "eye_m": 1.75,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 8,
+  "backend": "CPU"
+}

@@ -1,0 +1,15 @@
+{
+  "scene": "earth",
+  "title": "Tierra · Dispersión de Rayleigh y hora dorada",
+  "r_au_ref": 1.0,
+  "theta_sun_arcmin": 31.974,
+  "exposure_ev": -0.4,
+  "view_transform": "AgX",
+  "loop_mode": "pingpong",
+  "backend": "CPU",
+  "frames": 24,
+  "samples": 48,
+  "vol_bounces": 8,
+  "elev_deg_first": 15.0,
+  "elev_deg_last": 2.0
+}

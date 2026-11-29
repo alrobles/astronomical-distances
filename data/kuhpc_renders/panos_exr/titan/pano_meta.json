@@ -1,0 +1,24 @@
+{
+  "scene": "titan",
+  "world_id": "titan",
+  "title": "Titán · Sitio de aterrizaje Huygens DISR (1,47 bar)",
+  "dem_id": "titan_huygens",
+  "r_au": 9.5826,
+  "sin_alpha": 0.0004853,
+  "theta_sun_arcmin": 3.337,
+  "sun_elev_deg": 26.0,
+  "sun_az_deg": 35.0,
+  "hero_yaw_deg": 35.0,
+  "sun_dir_webgl": [
+    0.515527,
+    0.438371,
+    0.736249
+  ],
+  "exposure_ev": 6.8,
+  "eye_m": 1.5,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 16,
+  "backend": "CPU"
+}

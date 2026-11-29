@@ -1,0 +1,15 @@
+{
+  "scene": "mercury",
+  "title": "Mercurio · Doble amanecer en resonancia 3:2",
+  "r_au_ref": 0.3075,
+  "theta_sun_arcmin": 103.985,
+  "exposure_ev": -2.4,
+  "view_transform": "AgX",
+  "loop_mode": "forward",
+  "backend": "CPU",
+  "frames": 24,
+  "samples": 48,
+  "vol_bounces": 4,
+  "elev_deg_first": -1.3334,
+  "elev_deg_last": -0.3723
+}

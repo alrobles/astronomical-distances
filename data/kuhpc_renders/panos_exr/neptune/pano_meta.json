@@ -1,0 +1,24 @@
+{
+  "scene": "neptune",
+  "world_id": "neptune",
+  "title": "Neptuno · 1 bar y azul cobalto profundo de CH₄",
+  "dem_id": null,
+  "r_au": 30.069,
+  "sin_alpha": 0.00015466,
+  "theta_sun_arcmin": 1.063,
+  "sun_elev_deg": 13.0,
+  "sun_az_deg": 0.0,
+  "hero_yaw_deg": 0.0,
+  "sun_dir_webgl": [
+    0.0,
+    0.224951,
+    0.97437
+  ],
+  "exposure_ev": 8.8,
+  "eye_m": 1.75,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 8,
+  "backend": "CPU"
+}

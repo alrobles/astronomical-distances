@@ -1,0 +1,24 @@
+{
+  "scene": "europa",
+  "world_id": "europa",
+  "title": "Europa · Caos y crestas de hielo en Rhadamanthys Linea",
+  "dem_id": "europa_rhadamanthys",
+  "r_au": 5.2044,
+  "sin_alpha": 0.00089356,
+  "theta_sun_arcmin": 6.144,
+  "sun_elev_deg": 9.5,
+  "sun_az_deg": 90.0,
+  "hero_yaw_deg": 90.0,
+  "sun_dir_webgl": [
+    0.986286,
+    0.165048,
+    0.0
+  ],
+  "exposure_ev": 3.6,
+  "eye_m": 1.7000000476837158,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 4,
+  "backend": "CPU"
+}

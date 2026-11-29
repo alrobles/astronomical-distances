@@ -1,0 +1,24 @@
+{
+  "scene": "jupiter",
+  "world_id": "jupiter",
+  "title": "Júpiter · Nivel isobárico 1 bar (Borde SEB)",
+  "dem_id": null,
+  "r_au": 5.2044,
+  "sin_alpha": 0.00089356,
+  "theta_sun_arcmin": 6.144,
+  "sun_elev_deg": 15.0,
+  "sun_az_deg": 0.0,
+  "hero_yaw_deg": 0.0,
+  "sun_dir_webgl": [
+    0.0,
+    0.258819,
+    0.965926
+  ],
+  "exposure_ev": 3.8,
+  "eye_m": 1.75,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 8,
+  "backend": "CPU"
+}

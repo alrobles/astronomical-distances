@@ -1,0 +1,15 @@
+{
+  "scene": "saturn",
+  "title": "Saturno · 1 bar y arco de los anillos A, B y C",
+  "r_au_ref": 9.5826,
+  "theta_sun_arcmin": 3.337,
+  "exposure_ev": 5.5,
+  "view_transform": "AgX",
+  "loop_mode": "pingpong",
+  "backend": "CPU",
+  "frames": 24,
+  "samples": 48,
+  "vol_bounces": 8,
+  "elev_deg_first": 16.0,
+  "elev_deg_last": 5.5
+}

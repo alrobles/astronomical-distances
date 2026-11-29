@@ -1,0 +1,15 @@
+{
+  "scene": "neptune",
+  "title": "Neptuno · Absorción roja de CH₄ y Sol de 1,06'",
+  "r_au_ref": 30.069,
+  "theta_sun_arcmin": 1.063,
+  "exposure_ev": 8.8,
+  "view_transform": "AgX",
+  "loop_mode": "pingpong",
+  "backend": "CPU",
+  "frames": 24,
+  "samples": 48,
+  "vol_bounces": 8,
+  "elev_deg_first": 15.0,
+  "elev_deg_last": 5.0
+}

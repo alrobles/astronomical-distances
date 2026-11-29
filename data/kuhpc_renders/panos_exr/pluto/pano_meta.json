@@ -1,0 +1,24 @@
+{
+  "scene": "pluto",
+  "world_id": "pluto",
+  "title": "Plutón · Sputnik Planitia frente a Al-Idrisi Montes",
+  "dem_id": "pluto_sputnik",
+  "r_au": 39.482,
+  "sin_alpha": 0.00011779,
+  "theta_sun_arcmin": 0.81,
+  "sun_elev_deg": 8.5,
+  "sun_az_deg": 255.0,
+  "hero_yaw_deg": 255.0,
+  "sun_dir_webgl": [
+    -0.955316,
+    0.147809,
+    -0.255976
+  ],
+  "exposure_ev": 9.3,
+  "eye_m": 1.7000000476837158,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 6,
+  "backend": "CPU"
+}

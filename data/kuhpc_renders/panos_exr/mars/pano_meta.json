@@ -1,0 +1,24 @@
+{
+  "scene": "mars",
+  "world_id": "mars",
+  "title": "Marte · Cráter Gale frente al Monte Sharp (Ocaso azul)",
+  "dem_id": "mars_gale",
+  "r_au": 1.5237,
+  "sin_alpha": 0.00305209,
+  "theta_sun_arcmin": 20.985,
+  "sun_elev_deg": 4.6,
+  "sun_az_deg": 265.0,
+  "hero_yaw_deg": 260.0,
+  "sun_dir_webgl": [
+    -0.992986,
+    0.080199,
+    -0.086875
+  ],
+  "exposure_ev": -0.6,
+  "eye_m": 1.75,
+  "pano_width": 4096,
+  "pano_height": 2048,
+  "samples": 56,
+  "vol_bounces": 10,
+  "backend": "CPU"
+}

@@ -1,0 +1,15 @@
+{
+  "scene": "venus_clouds",
+  "title": "Venus · Interior del banco de H₂SO₄ (55 km)",
+  "r_au_ref": 0.7233,
+  "theta_sun_arcmin": 44.206,
+  "exposure_ev": -0.6,
+  "view_transform": "AgX",
+  "loop_mode": "pingpong",
+  "backend": "CPU",
+  "frames": 24,
+  "samples": 48,
+  "vol_bounces": 24,
+  "elev_deg_first": 34.0,
+  "elev_deg_last": 12.0
+}

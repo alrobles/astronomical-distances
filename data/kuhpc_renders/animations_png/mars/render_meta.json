@@ -1,0 +1,15 @@
+{
+  "scene": "mars",
+  "title": "Marte · Polvo de hematita y atardecer azul",
+  "r_au_ref": 1.5237,
+  "theta_sun_arcmin": 20.985,
+  "exposure_ev": -1.4,
+  "view_transform": "AgX",
+  "loop_mode": "pingpong",
+  "backend": "CPU",
+  "frames": 24,
+  "samples": 48,
+  "vol_bounces": 10,
+  "elev_deg_first": 9.5,
+  "elev_deg_last": 1.4
+}
