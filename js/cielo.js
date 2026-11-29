@@ -227,6 +227,11 @@
   function selectWorld(id, applyDefaults) {
     state.worldId = id;
     lastProbeCoords = { nx: 0.5, ny: 0.5 };
+    var pt = $("probeToast");
+    if (pt) {
+      pt.classList.remove("has-probe");
+      pt.innerHTML = "Arrastra el <b>Sol</b> para cambiar la hora, pellizca para hacer zoom o toca cualquier punto para medir <b>W·m⁻²·sr⁻¹</b> y su espectro.";
+    }
     var def = STATION_DEFAULTS[id] || { elev: 15.0, az: 0.0, yaw: 0.0, pitch: 12.0, nu: 90.0 };
     if (applyDefaults) {
       state.sunElevDeg = def.elev;
@@ -272,6 +277,7 @@
     var w = Astro.getWorld(state.worldId);
     if (mode === "cine" && !CINE_WORLDS[w.id]) mode = "live";
     state.viewMode = mode;
+    document.body.dataset.viewMode = mode;
 
     var pairs = [["modeLive", "live"], ["modePano", "pano360"], ["modeCine", "cine"]];
     pairs.forEach(function (p) {
@@ -584,28 +590,62 @@
     $("btnToggleLab").setAttribute("aria-expanded", String(state.labOpen));
     if (state.labOpen) {
       requestRender();
+      var closeBtn = $("btnCloseLab");
+      if (closeBtn && closeBtn.focus) closeBtn.focus({ preventScroll: true });
     } else if (restoreFocus) {
-      $("btnToggleLab").focus();
+      var targetBtn = state.immersive ? $("btnImmersive") : $("btnToggleLab");
+      if (targetBtn && targetBtn.focus) targetBtn.focus({ preventScroll: true });
     }
   }
 
-  // ===================== INTERACCIÓN DIRECTA: ARRASTRAR EL SOL O LA CÁMARA =====================
+  // ===================== INTERACCIÓN DIRECTA: SOL, CÁMARA Y PELLIZCO MULTITÁCTIL =====================
   var dragCtx = null;
+  var pinchCtx = null;
+  var activePointers = {};
   var pointerMoved = false;
 
-  function isPointerNearSun(clientX, clientY) {
+  function pointerKeys() {
+    return Object.keys(activePointers);
+  }
+
+  function pinchDistance() {
+    var ks = pointerKeys();
+    if (ks.length < 2) return 0;
+    var a = activePointers[ks[0]], b = activePointers[ks[1]];
+    return Math.max(12.0, Math.hypot(a.x - b.x, a.y - b.y));
+  }
+
+  function isPointerNearSun(clientX, clientY, pointerType) {
     if (state.viewMode !== "live" || !lastPack) return false;
     var proj = renderer.projectWorldToScreen(lastPack.sunDir);
     if (!proj || !proj.visible) return false;
     var rect = skyCv.getBoundingClientRect();
     var sx = rect.left + proj.nx * rect.width;
     var sy = rect.top + proj.ny * rect.height;
-    return Math.hypot(clientX - sx, clientY - sy) <= 44.0;
+    var coarse = pointerType === "touch" || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    return Math.hypot(clientX - sx, clientY - sy) <= (coarse ? 56.0 : 44.0);
   }
 
   skyCv.addEventListener("pointermove", function (e) {
+    if (activePointers[e.pointerId]) {
+      activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    }
+    var ks = pointerKeys();
+    if (ks.length >= 2) {
+      pointerMoved = true;
+      var pKey = ks[0] + ":" + ks[1];
+      if (!pinchCtx || pinchCtx.pairKey !== pKey) {
+        pinchCtx = { pairKey: pKey, dist0: pinchDistance(), fov0: state.fovYDeg };
+        return;
+      }
+      var dist = pinchDistance();
+      state.fovYDeg = Math.max(18.0, Math.min(75.0, pinchCtx.fov0 * (pinchCtx.dist0 / dist)));
+      $("slFov").value = String(Math.round(state.fovYDeg));
+      requestRender();
+      return;
+    }
     if (!dragCtx) {
-      skyCv.classList.toggle("sun-hover", isPointerNearSun(e.clientX, e.clientY));
+      skyCv.classList.toggle("sun-hover", isPointerNearSun(e.clientX, e.clientY, e.pointerType));
       return;
     }
     var dx = e.clientX - dragCtx.x;
@@ -635,14 +675,22 @@
   });
 
   skyCv.addEventListener("pointerdown", function (e) {
-    var grabSun = isPointerNearSun(e.clientX, e.clientY);
+    activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    try { skyCv.setPointerCapture(e.pointerId); } catch (err) {}
+    var ks = pointerKeys();
+    if (ks.length >= 2) {
+      dragCtx = null;
+      pointerMoved = true;
+      pinchCtx = { pairKey: ks[0] + ":" + ks[1], dist0: pinchDistance(), fov0: state.fovYDeg };
+      return;
+    }
+    var grabSun = isPointerNearSun(e.clientX, e.clientY, e.pointerType);
     dragCtx = {
       x: e.clientX, y: e.clientY,
       yaw: state.camYawDeg, pitch: state.camPitchDeg,
       grabSun: grabSun
     };
     pointerMoved = false;
-    skyCv.setPointerCapture(e.pointerId);
   });
 
   function showProbeAt(nx, ny) {
@@ -657,23 +705,46 @@
       ? info.radianceMean.toExponential(2).replace(".", ",")
       : info.radianceMean.toFixed(2).replace(".", ",");
     var fmtC = function (v) { return v.toFixed(1).replace(".", ","); };
-    $("probeToast").innerHTML =
+    var toastEl = $("probeToast");
+    toastEl.classList.add("has-probe");
+    toastEl.innerHTML =
       "<b>" + info.worldName + "</b> · " + tag + " · L = <b>" + valStr + " W·m⁻²·sr⁻¹</b> " +
       "<span class='mono'>[R:" + fmtC(info.radianceRGB[0]) + " G:" + fmtC(info.radianceRGB[1]) + " B:" + fmtC(info.radianceRGB[2]) + "]</span>";
     if (state.labOpen) refreshSpectrometer();
   }
 
-  skyCv.addEventListener("pointerup", function (e) {
-    if (dragCtx && !pointerMoved) {
-      var rect = skyCv.getBoundingClientRect();
-      var nx = (e.clientX - rect.left) / Math.max(1, rect.width);
-      var ny = (e.clientY - rect.top) / Math.max(1, rect.height);
-      showProbeAt(nx, ny);
+  function releasePointer(e, allowTapProbe) {
+    delete activePointers[e.pointerId];
+    var ks = pointerKeys();
+    if (ks.length === 1) {
+      pinchCtx = null;
+      var rem = activePointers[ks[0]];
+      dragCtx = {
+        x: rem.x, y: rem.y,
+        yaw: state.camYawDeg, pitch: state.camPitchDeg,
+        grabSun: false
+      };
+      pointerMoved = true;
+      return;
     }
-    dragCtx = null;
-  });
+    if (ks.length === 0) {
+      if (allowTapProbe && dragCtx && !pointerMoved) {
+        var rect = skyCv.getBoundingClientRect();
+        var nx = (e.clientX - rect.left) / Math.max(1, rect.width);
+        var ny = (e.clientY - rect.top) / Math.max(1, rect.height);
+        showProbeAt(nx, ny);
+      }
+      dragCtx = null;
+      pinchCtx = null;
+    }
+  }
 
-  skyCv.addEventListener("pointercancel", function () { dragCtx = null; });
+  skyCv.addEventListener("pointerup", function (e) { releasePointer(e, true); });
+  skyCv.addEventListener("pointercancel", function (e) { releasePointer(e, false); });
+  skyCv.addEventListener("lostpointercapture", function (e) {
+    if (activePointers[e.pointerId]) releasePointer(e, false);
+  });
+  window.addEventListener("blur", function () { activePointers = {}; dragCtx = null; pinchCtx = null; });
 
   skyCv.addEventListener("wheel", function (e) {
     e.preventDefault();
@@ -701,7 +772,31 @@
     requestRender();
   });
 
-  $("btnToggleLab").addEventListener("click", function () { toggleLabDrawer(); });
+  function setImmersive(forceState) {
+    state.immersive = forceState !== undefined ? forceState : !state.immersive;
+    document.body.classList.toggle("obs-immersive", state.immersive);
+    var btnImm = $("btnImmersive");
+    if (btnImm) {
+      btnImm.setAttribute("aria-pressed", String(state.immersive));
+      btnImm.setAttribute("aria-label", "Solo cielo (ocultar o mostrar controles)");
+      btnImm.classList.toggle("active-prov", state.immersive);
+      btnImm.innerHTML = state.immersive ? "⛶ Mostrar HUD" : '⛶<span class="hide-sm"> Solo cielo</span>';
+    }
+    if (state.immersive) {
+      if (state.labOpen) toggleLabDrawer(false, false);
+      if (btnImm && btnImm.focus && document.activeElement && document.activeElement !== document.body && document.activeElement !== skyCv) {
+        btnImm.focus({ preventScroll: true });
+      }
+    }
+  }
+  if ($("btnImmersive")) {
+    $("btnImmersive").addEventListener("click", function () { setImmersive(); });
+  }
+
+  $("btnToggleLab").addEventListener("click", function () {
+    if (state.immersive) setImmersive(false);
+    toggleLabDrawer();
+  });
   $("btnCloseLab").addEventListener("click", function () { toggleLabDrawer(false, true); });
 
   $("slElev").addEventListener("input", function (e) {
@@ -718,6 +813,7 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll(".preset-el"), function (b) {
     b.addEventListener("click", function () {
+      if (state.viewMode !== "live") setViewMode("live");
       state.sunElevDeg = parseFloat(b.dataset.el);
       $("slElev").value = String(state.sunElevDeg);
       state.camPitchDeg = Math.max(6.0, Math.min(48.0, state.sunElevDeg + 4.5));
@@ -801,10 +897,14 @@
     if (e.key === "Escape") {
       if (state.labOpen) { e.preventDefault(); toggleLabDrawer(false, true); return; }
       if (state.showProvenance) { e.preventDefault(); state.showProvenance = false; syncProvenanceCard(); requestRender(); return; }
+      if (state.immersive) { e.preventDefault(); setImmersive(false); return; }
     }
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
     if (e.key === "i" || e.key === "I") {
-      toggleLabDrawer();
+      if (state.immersive) setImmersive(false);
+      toggleLabDrawer(undefined, true);
+    } else if (e.key === "h" || e.key === "H") {
+      setImmersive();
     } else if (e.key === "m" || e.key === "M") {
       $("btnProvenance").click();
     } else if (e.key === "[" && state.viewMode === "live") {

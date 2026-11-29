@@ -2,9 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Resonancia 3:2 y el doble amanecer de Mercurio · Distancias astronómicas</title>
 <meta name="description" content="Simulador kepleriano exacto de la resonancia espín-órbita 3:2 de Mercurio: retroceso aparente del Sol durante 8,11 días alrededor del perihelio y bandas de doble amanecer.">
+<meta name="theme-color" content="#05070b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305070b'/%3E%3Ccircle cx='16' cy='16' r='6.2' fill='%23f0c000'/%3E%3Ccircle cx='16' cy='16' r='11.5' fill='none' stroke='%234dabf7' stroke-width='1.3' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='27.5' cy='16' r='2' fill='%234dabf7'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <style>
   body { overflow: hidden; }
@@ -31,9 +33,10 @@
     position: absolute;
     top: 8px;
     left: 12px;
+    max-width: calc(100% - 24px);
     font-size: 12px;
     color: var(--muted);
-    background: rgba(5, 7, 11, 0.8);
+    background: rgba(5, 7, 11, 0.82);
     padding: 3px 9px;
     border-radius: 999px;
     border: 1px solid var(--hair);
@@ -55,9 +58,13 @@
   }
   @media (max-width: 960px) {
     body { overflow: auto; }
-    .merc-stage { grid-template-rows: auto 240px; }
-    .merc-top { grid-template-columns: 1fr; grid-template-rows: 260px 240px; }
+    .merc-stage { grid-template-rows: auto 250px; }
+    .merc-top { grid-template-columns: 1fr; grid-template-rows: 280px 240px; }
     .subpane + .subpane { border-left: 0; border-top: 1px solid var(--line2); }
+  }
+  @media (max-width: 680px) {
+    .sub-tag { font-size: 11px; left: 8px; max-width: calc(100% - 16px); border-radius: 10px; line-height: 1.3; }
+    .retro-badge { top: 38px; left: 8px; right: auto; font-size: 10.5px; max-width: calc(100% - 16px); }
   }
 </style>
 </head>

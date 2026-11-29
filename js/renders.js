@@ -258,7 +258,7 @@
     var drag = null;
     cv.addEventListener("pointerdown", function (e) {
       drag = { x: e.clientX, y: e.clientY, yaw: camYaw, pitch: camPitch };
-      cv.setPointerCapture(e.pointerId);
+      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     });
     cv.addEventListener("pointermove", function (e) {
       if (!drag) return;
@@ -268,6 +268,7 @@
     });
     cv.addEventListener("pointerup", function () { drag = null; });
     cv.addEventListener("pointercancel", function () { drag = null; });
+    cv.addEventListener("lostpointercapture", function () { drag = null; });
     cv.addEventListener("keydown", function (e) {
       var step = e.shiftKey ? 8.0 : 3.0;
       if (e.key === "ArrowLeft")  { camYaw -= step; e.preventDefault(); drawBoth(); }

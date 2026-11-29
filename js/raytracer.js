@@ -1472,9 +1472,12 @@
     }
 
     function render(state) {
-      var dpr = Math.min(2.0, (typeof window !== "undefined" && window.devicePixelRatio) || 1.0);
-      var w = Math.max(2, Math.round((canvas.clientWidth || 320) * dpr));
-      var h = Math.max(2, Math.round((canvas.clientHeight || 200) * dpr));
+      var cw = canvas.clientWidth || 320;
+      var ch = canvas.clientHeight || 200;
+      var maxDpr = Math.min(cw, ch) <= 500 ? 1.5 : 2.0;
+      var dpr = Math.min(maxDpr, (typeof window !== "undefined" && window.devicePixelRatio) || 1.0);
+      var w = Math.max(2, Math.round(cw * dpr));
+      var h = Math.max(2, Math.round(ch * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -1502,7 +1505,7 @@
       lastPack0 = pack0;
       lastPack1 = pack1;
       lastView = {
-        w: w, h: h, fovYRad: fovYRad, camPitchRad: camPitchRad, camYawRad: camYawRad,
+        w: w, h: h, effW: w, effH: h, fovYRad: fovYRad, camPitchRad: camPitchRad, camYawRad: camYawRad,
         splitEarth: !!state.splitEarth, viewMode: state.viewMode || "live"
       };
 
@@ -1545,10 +1548,12 @@
       var aspectFull = W / Math.max(1, H);
       var sw = Math.max(48, Math.min(180, Math.floor(W / 5)));
       var sh = Math.max(32, Math.min(108, Math.round(sw / aspectFull)));
+      view.effW = sw;
+      view.effH = sh;
       var img = ctx.createImageData(sw, sh);
       var data = img.data;
 
-      var aspect = sw / sh;
+      var aspect = aspectFull;
       var tanHalfY = Math.tan(0.5 * view.fovYRad);
       var du = (2.0 * aspect * tanHalfY) / sw;
       var dv = (2.0 * tanHalfY) / sh;
@@ -1705,8 +1710,8 @@
       var tanHalfY = Math.tan(0.5 * lastView.fovYRad);
       var uc = (normX * 2.0 - 1.0) * aspect * tanHalfY;
       var vc = ((1.0 - normY) * 2.0 - 1.0) * tanHalfY;
-      var du = (2.0 * aspect * tanHalfY) / lastView.w;
-      var dv = (2.0 * tanHalfY) / lastView.h;
+      var du = (2.0 * aspect * tanHalfY) / Math.max(1, lastView.effW || lastView.w);
+      var dv = (2.0 * tanHalfY) / Math.max(1, lastView.effH || lastView.h);
 
       var basis = camBasisJS(lastView.camPitchRad, lastView.camYawRad);
       var dir = camToWorldNormJS(basis, uc, vc, 1.0);
@@ -1972,9 +1977,15 @@
     ctx.arc(cx, cy, rEarthPx, 0, 2.0 * Math.PI);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(154, 164, 176, 0.92)";
-    ctx.font = Math.round(10 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillText("anillo azul = Sol en la Tierra (32')", 7 * dpr, H - 7 * dpr);
+    ctx.font = Math.round(9.4 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "center";
+    var loupeTxt = "⊕ Tierra = 32,0'";
+    var pillW = ctx.measureText(loupeTxt).width + 10 * dpr;
+    var pillH = 13 * dpr;
+    ctx.fillStyle = "rgba(5, 7, 11, 0.76)";
+    ctx.fillRect(cx - 0.5 * pillW, H - pillH - 2 * dpr, pillW, pillH);
+    ctx.fillStyle = "rgba(219, 227, 234, 0.96)";
+    ctx.fillText(loupeTxt, cx, H - 5.5 * dpr);
     ctx.restore();
   }
 

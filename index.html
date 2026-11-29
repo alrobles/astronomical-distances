@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>El mismo Sol, trece cielos distintos · Simulaciones reales de distancias astronómicas</title>
 <meta name="description" content="Observatorio planetario interactivo en español construido sobre astrofísica, espectros de 41 bandas, topografía real NASA PDS / USGS y panoramas 360° HDR en Blender Cycles. Sin librerías.">
 <meta name="theme-color" content="#05070b">
@@ -55,7 +55,8 @@
 
   header.top{
     position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;
-    padding:10px 20px;background:rgba(5,7,11,.8);backdrop-filter:blur(12px);
+    padding:max(10px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 10px max(20px,env(safe-area-inset-left));
+    background:rgba(5,7,11,.8);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     border-bottom:1px solid var(--line);
   }
   .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--fg)}
@@ -75,24 +76,30 @@
   nav.top-nav a.gh{color:var(--fg);border:1px solid var(--line2);margin-left:8px}
 
   .hero{
-    position:relative;min-height:min(90svh,790px);display:grid;place-items:center;
+    position:relative;min-height:min(90svh,790px);display:grid;grid-template-columns:minmax(0,1fr);place-items:center;
     padding:48px 20px 58px;overflow:hidden;text-align:center;
   }
   #heroSkyPreview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.94}
   .hero-scrim{
-    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(940px,100%);height:min(610px,86svh);
-    background:radial-gradient(closest-side,rgba(5,7,11,.74),rgba(5,7,11,.36) 64%,transparent 100%);
+    position:absolute;inset:0;
+    background:radial-gradient(ellipse 88% 72% at 50% 44%,rgba(5,7,11,.78) 0%,rgba(5,7,11,.56) 58%,rgba(5,7,11,.24) 100%);
     pointer-events:none;z-index:1;
   }
-  .hero-inner{position:relative;max-width:850px;z-index:2}
-  h1{font-size:clamp(2.25rem,6vw,3.85rem);line-height:1.06;margin:0 0 14px;letter-spacing:-.022em}
+  .hero-inner{position:relative;max-width:850px;width:100%;min-width:0;z-index:2}
+  h1{
+    font-size:clamp(2.25rem,6vw,3.85rem);line-height:1.06;margin:0 0 14px;letter-spacing:-.022em;
+    text-shadow:0 2px 18px rgba(3,5,8,.92),0 1px 3px rgba(0,0,0,.95);
+  }
   h1 em{font-style:normal;color:var(--gold)}
-  .lede{font-size:clamp(1rem,2.2vw,1.15rem);color:#cfd8e3;max-width:680px;margin:0 auto 16px}
+  .lede{
+    font-size:clamp(1rem,2.2vw,1.15rem);color:#eef3f8;max-width:680px;margin:0 auto 16px;
+    text-shadow:0 2px 14px rgba(3,5,8,.96),0 1px 3px rgba(0,0,0,.98);
+  }
   .lede b{color:#fff;font-weight:600}
 
   .hook-panel{
-    max-width:640px;margin:0 auto 20px;padding:13px 16px 14px;
-    background:rgba(8,12,18,.78);backdrop-filter:blur(12px);
+    max-width:640px;width:100%;min-width:0;margin:0 auto 20px;padding:13px 16px 14px;
+    background:rgba(8,12,18,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     border:1px solid rgba(161,185,211,.24);border-radius:14px;
     box-shadow:0 12px 34px rgba(0,0,0,.48);text-align:left;
   }
@@ -100,16 +107,44 @@
   .hook-q span{font-family:var(--mono);font-size:11.5px;color:var(--gold)}
   .hook-slider{display:flex;align-items:center;gap:10px}
   .hook-slider label{font-size:12.5px;color:var(--muted);white-space:nowrap}
-  .hook-slider input[type="range"]{flex:1;accent-color:var(--gold);cursor:pointer}
+  .hook-slider input[type="range"]{flex:1;min-height:32px;accent-color:var(--gold);cursor:pointer;touch-action:pan-y}
   .hook-slider b{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
   .hook-worlds{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
   .hook-pill{
-    font-family:var(--sans);font-size:12px;padding:4px 10px;border-radius:var(--pill);
+    font-family:var(--sans);font-size:12px;padding:5px 11px;min-height:34px;border-radius:var(--pill);
     background:rgba(255,255,255,.06);border:1px solid var(--hair);color:var(--muted);cursor:pointer;
+    display:inline-flex;align-items:center;
     transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast);
   }
   .hook-pill:hover{color:#fff;background:rgba(255,255,255,.11)}
   .hook-pill.on{background:var(--gold);border-color:var(--gold);color:#05070b;font-weight:600}
+
+  @media (max-width:680px){
+    header.top{padding:8px 12px;gap:5px 10px}
+    .brand b{font-size:15.8px}
+    nav.top-nav{
+      width:100%;margin-left:0;justify-content:space-between;flex-wrap:nowrap;
+      overflow-x:auto;scrollbar-width:none;font-size:12.5px;gap:2px;
+    }
+    nav.top-nav::-webkit-scrollbar{display:none}
+    nav.top-nav a{padding:5px 8px}
+    nav.top-nav a.gh{margin-left:auto;padding:4px 9px}
+    .hero{min-height:auto;padding:18px 14px 26px}
+    h1{font-size:clamp(1.85rem,7.5vw,2.35rem);margin:0 0 8px}
+    .lede{font-size:.94rem;line-height:1.45;margin:0 auto 12px}
+    .hook-panel{padding:11px 12px 12px;margin:0 auto 14px}
+    .hook-q{font-size:13px;margin:0 0 6px}
+    .hook-slider input[type="range"]{min-height:36px}
+    .hook-worlds{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;margin-top:8px}
+    .hook-worlds::-webkit-scrollbar{display:none}
+    .hook-pill{flex:0 0 auto;min-height:36px;padding:6px 12px}
+    .cta{gap:8px}
+    .cta .btn{width:100%;justify-content:center;padding:11px 16px;font-size:14.2px}
+    section.band{padding:52px 16px}
+    .band-head{margin-bottom:32px}
+    .evidence > div{grid-template-columns:1fr;gap:4px}
+    .evidence dd{font-size:1.25rem}
+  }
 
   .orblabel{
     font-family:var(--mono);font-size:12px;color:var(--muted);min-height:1.5em;
@@ -125,7 +160,7 @@
   .btn:hover{text-decoration:none;transform:translateY(-2px)}
   .btn-primary{background:var(--fg);color:#05070b}
   .btn-primary:hover{background:#fff}
-  .btn-ghost{background:rgba(8,12,18,.68);backdrop-filter:blur(8px);border-color:var(--line2);color:var(--fg)}
+  .btn-ghost{background:rgba(8,12,18,.68);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-color:var(--line2);color:var(--fg)}
   .btn-ghost:hover{background:rgba(255,255,255,.1)}
 
   section.band{padding:82px 20px;max-width:1180px;margin:0 auto;scroll-margin-top:64px}

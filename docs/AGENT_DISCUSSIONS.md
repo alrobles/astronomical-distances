@@ -100,3 +100,19 @@ Antes de publicar v2.0, **Devin (`gpt-6-2-astra-high`)** (probando también los 
 3. **Coherencia entre GPU, `probePixel`, telescopio ND, tarjeta gris y comparador 360° (`js/raytracer.js`, `js/cielo.js`, `js/renders.js`):**
    - *Hallazgos de Devin y Muse:* `probePixel` no intersectaba el DEM en CPU (pudiendo filtrar flujo solar tras montañas); `drawTelescopeLoupe` desplazaba en `+X` (quedando dentro del disco solar cuando `sunAz = 90°` en Mercurio); `registerDEMPackage` sobrescribía entradas al llamarse dos veces; y `renders.js` podía mostrar `"live"` bajo la etiqueta Cycles si aún no había cargado el panorama.
    - *Solución aplicada:* ray-marching y penumbra DEM compartidos en `probePixel`, vector tangente estrictamente ortogonal a `sunDir` y horizonte DEM por columna en el telescopio, idempotencia y comprobación `gl.getError()` en registros de texturas, operador tonal unificado (`AgX`/`PBR Neutral`) en tarjeta gris y Canvas 2D, guardas de generación/secuencia (`worldGen`, `specReqSeq`, `AbortController`), superposición explícita de estado en `renders.html` y controles accesibles (`inert`, `Escape`, rumbo solar `#slAz` y teclado en comparador).
+
+---
+
+## Ronda Móvil (Playwright + `Devin GPT-6.2 Astra` + `Muse`) — Ergonomía Táctil, Retrato/Paisaje y Safari/Android
+
+Mediante auditoría automatizada con **Playwright** sobre Chrome WebGL2 en vistas móviles (`320×568`, `375×667`, `390×844` y `844×390` en paisaje) seguida de revisión adversarial con **Devin (`gpt-6-2-astra-high`)** y **Muse**, se implementaron y verificaron las siguientes mejoras:
+
+1. **Despeje del cielo contemplativo, hoja inferior (`bottom sheet`) y modo `Solo cielo` (`css/style.css`, `cielo.html`, `js/cielo.js`):**
+   - El cielo libre en `375×667` subió de `19 %` a **`63 %`** y en paisaje `844×390` de `12 %` (`47 px`) a **`60 %`** (`234 px`), eliminando la colisión entre `#probeToast` y `.obs-dock` mediante `.obs-bottom-stack` y corrigiendo la especificidad de `.obs-world-strip .wtab.on` (oro solar `#f0c000` sobre `#05070b`).
+   - En móvil (`<= 760px`), `#labDrawer` pasa a ser una **hoja inferior de `58svh`**, dejando `~300 px` de cielo en vivo visible arriba para observar en tiempo real el efecto de la órbita, el rumbo solar, la exposición y el espectrómetro de 32 bandas; se incorporó además el conmutador **`⛶ Solo cielo`** (`H`).
+2. **Gestos multitáctiles sin saltos y respaldo Canvas 2D en retrato (`js/cielo.js`, `js/raytracer.js`, `js/renders.js`):**
+   - Zoom por pellizco a 2 dedos (`18°–75°`) con recalibración automática de par `pairKey` (evitando el salto de FOV con 3 dedos reproducido por **Devin**), limpieza idempotente en `lostpointercapture` (**Devin** y **Muse**), radio táctil solar ampliado a `56 px` en punteros gruesos y `touch-action: none` en los visores 360° de `renders.html`.
+   - Corrección del aspecto retrato en `renderCanvas2DFallback` y huella exacta `effW/effH` en `probePixel` (**Devin**), más tope `maxDpr = 1,5` en pantallas móviles para mantener fluidez en WebGL2.
+3. **Modo `Cine`, áreas seguras (`viewport-fit=cover`), `100dvh`, etiquetas escalonadas y accesibilidad (`*.html`, `js/escala.js`, `js/mercurio.js`, `tests/mobile_check.py`):**
+   - **Devin** y **Muse** detectaron que `.obs-dock` interceptaba los controles nativos de `#cineVideo[controls]`: en `data-view-mode="cine"`, `#cineWrap` (`object-fit: contain`) y `.obs-bottom-stack` pasan a flujo flex vertical sin superposición.
+   - Se añadieron `viewport-fit=cover` + `env(safe-area-inset-*)`, cascada `100vh / 100svh / 100dvh` con `min-height: 0`, prefijos `-webkit-backdrop-filter`, gestión de foco al abrir/cerrar `#labDrawer` (`#btnCloseLab` ↔ `#btnToggleLab`), limpieza de `has-probe` al cambiar de mundo, etiquetas en dos niveles en `escala.js` (11 columnas sin solape en `375 px`), apilado limpio de `#retroBadge` en `mercurio.html` y la suite permanente `tests/mobile_check.py` (27 aserciones E2E en Playwright).

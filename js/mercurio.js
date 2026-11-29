@@ -104,23 +104,34 @@
     horCtx.stroke();
 
     // Marcas de limbo superior, centro y limbo inferior
-    function markLevel(elevDeg, col, label, side) {
+    var narrowH = W < 460;
+    function markLevel(elevDeg, col, label, shortLabel, side) {
       var y = yHor - elevDeg * pxPerDeg;
-      if (y < 14 || y > H - 6) return;
+      if (y < (narrowH ? 62 : 20) || y > H - 6) return;
+      var tickIn = rSunPx + 5;
+      var tickOut = rSunPx + (narrowH ? 15 : 24);
       horCtx.strokeStyle = col;
       horCtx.lineWidth = 1;
       horCtx.beginPath();
-      horCtx.moveTo(cx + side * (rSunPx + 6), y);
-      horCtx.lineTo(cx + side * (rSunPx + 24), y);
+      horCtx.moveTo(cx + side * tickIn, y);
+      horCtx.lineTo(cx + side * tickOut, y);
       horCtx.stroke();
       horCtx.fillStyle = col;
-      horCtx.font = "10.5px ui-monospace, Menlo, monospace";
-      horCtx.textAlign = side > 0 ? "left" : "right";
-      horCtx.fillText(label + " (" + (elevDeg >= 0 ? "+" : "") + elevDeg.toFixed(2).replace(".", ",") + "°)", cx + side * (rSunPx + 28), y + 3.5);
+      horCtx.font = (narrowH ? "9.6px" : "10.5px") + " ui-monospace, Menlo, monospace";
+      var txt = (narrowH ? shortLabel : label) + " (" + (elevDeg >= 0 ? "+" : "") + elevDeg.toFixed(2).replace(".", ",") + "°)";
+      if (side > 0) {
+        horCtx.textAlign = "left";
+        var xL = Math.min(W - horCtx.measureText(txt).width - 6, cx + tickOut + 4);
+        horCtx.fillText(txt, xL, y + 3.5);
+      } else {
+        horCtx.textAlign = "right";
+        var xR = Math.max(horCtx.measureText(txt).width + 6, cx - tickOut - 4);
+        horCtx.fillText(txt, xR, y + 3.5);
+      }
     }
-    markLevel(st.elevUpperLimbDeg, "#ffd43b", "limbo sup.", 1);
-    markLevel(st.elevCenterDeg, "#4dabf7", "centro", -1);
-    markLevel(st.elevLowerLimbDeg, "#ff6b6b", "limbo inf.", 1);
+    markLevel(st.elevUpperLimbDeg, "#ffd43b", "limbo sup.", "sup.", 1);
+    markLevel(st.elevCenterDeg, "#4dabf7", "centro", "cen.", -1);
+    markLevel(st.elevLowerLimbDeg, "#ff6b6b", "limbo inf.", "inf.", 1);
   }
 
   function drawOrbit(st) {
@@ -208,7 +219,7 @@
     curCtx.fillStyle = "#06090f";
     curCtx.fillRect(0, 0, W, H);
 
-    var padL = 48, padR = 16, padT = 28, padB = 24;
+    var padL = W < 440 ? 38 : 48, padR = 14, padT = W < 560 ? 50 : 28, padB = 24;
     var tMin = -22.0, tMax = 22.0;
     var eMin = -3.2, eMax = 4.2;
     var X = function (t) { return padL + ((t - tMin) / (tMax - tMin)) * (W - padL - padR); };
@@ -232,7 +243,7 @@
     curCtx.fillText("0°", padL - 5, y0 + 3);
 
     // Eje de tiempo
-    [-20, -10, -4, 0, 4, 10, 20].forEach(function (tv) {
+    (W < 440 ? [-20, -10, 0, 10, 20] : [-20, -10, -4, 0, 4, 10, 20]).forEach(function (tv) {
       var xt = X(tv);
       curCtx.strokeStyle = "#161b22";
       curCtx.beginPath();

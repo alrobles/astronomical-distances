@@ -2,9 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Observatorio planetario · El Sol, el relieve y la atmósfera desde 13 mundos</title>
 <meta name="description" content="Observatorio físico en tiempo real del Sol, la atmósfera y el relieve planetario en 13 escenarios del Sistema Solar: espectros de 41 bandas, DEMs reales NASA PDS / USGS, panoramas 360° HDR en Blender Cycles y espectrómetro en JavaScript puro.">
+<meta name="theme-color" content="#05070b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305070b'/%3E%3Ccircle cx='16' cy='16' r='6.2' fill='%23f0c000'/%3E%3Ccircle cx='16' cy='16' r='11.5' fill='none' stroke='%234dabf7' stroke-width='1.3' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='27.5' cy='16' r='2' fill='%234dabf7'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <style>
   #skyCanvas {
@@ -28,7 +30,8 @@
   #cineVideo {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
+    background: #030508;
     display: block;
   }
 
@@ -61,6 +64,7 @@
     padding: 2px 8px;
     border-radius: 999px;
     background: rgba(8, 12, 18, 0.78);
+    -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
     border: 1px solid rgba(161, 185, 211, 0.22);
     color: #e6edf3;
@@ -74,6 +78,7 @@
     right: 14px;
     width: min(355px, calc(100vw - 28px));
     background: rgba(8, 12, 18, 0.92);
+    -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
     border: 1px solid rgba(105, 219, 124, 0.48);
     border-radius: 12px;
@@ -117,20 +122,17 @@
     white-space: nowrap;
   }
 
-  /* Píldora discreta de lectura fotométrica sobre el lienzo */
+  /* Píldora discreta de lectura fotométrica anclada sobre el muelle inferior */
   #probeToast {
-    position: absolute;
-    left: 14px;
-    bottom: 114px;
-    max-width: min(520px, calc(100vw - 28px));
-    background: rgba(8, 12, 18, 0.84);
+    max-width: min(520px, 100%);
+    background: rgba(8, 12, 18, 0.86);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
     border: 1px solid rgba(161, 185, 211, 0.24);
     border-radius: 10px;
     padding: 6px 11px;
     font-size: 11.8px;
     color: var(--muted);
-    z-index: 13;
     pointer-events: none;
   }
   #probeToast b { color: var(--fg); font-family: var(--mono); }
@@ -169,13 +171,31 @@
   }
 
   @media (max-width: 760px) {
-    #probeToast { bottom: 146px; font-size: 11px; }
-    .obs-dock { left: 8px; right: 8px; bottom: 6px; padding: 7px 9px; }
+    #probeToast { font-size: 11px; padding: 5px 9px; }
+    #probeToast:not(.has-probe) { display: none; }
     #hudStation .w-sub { display: none; }
+    #hudStation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #hudBadgeRow { margin-top: 0; gap: 4px; }
+    #pillLux, #pillAssetStatus { display: none; }
+    #provCard { top: 76px; left: 8px; right: 8px; width: auto; }
+    #splitBanner { top: 78px; font-size: 10.5px; max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; }
+    #loupeCanvas { width: 120px; height: 120px; }
+  }
+
+  @media (max-height: 500px) {
+    #probeToast { font-size: 10.8px; padding: 4px 9px; }
+    #probeToast:not(.has-probe) { display: none; }
+    #hudStation .w-sub { display: none; }
+    #hudStation { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+    #hudStation .w-title { font-size: 16px; white-space: nowrap; }
+    #hudBadgeRow { margin-top: 0; gap: 4px; flex-wrap: nowrap; }
+    #pillLux, #pillAssetStatus { display: none; }
+    #provCard { top: 44px; right: 8px; max-height: calc(100svh - 140px); overflow-y: auto; }
+    #splitBanner { top: 44px; font-size: 10.5px; }
   }
 </style>
 </head>
-<body class="obs-body">
+<body class="obs-body" data-view-mode="live">
 <header class="sim-head">
   <div class="sim-toprow">
     <h1>Observatorio planetario <span>arrastra el Sol o la cámara · haz clic para medir radiancia y espectro</span></h1>
@@ -215,10 +235,11 @@
     <div class="obs-top-actions">
       <div class="seg glass-pill" role="group" aria-label="Modo de visualización física">
         <button type="button" id="modeLive" class="on" aria-pressed="true" title="Ray-tracer físico en tiempo real con espectros de 41 bandas (ADL2) y DEMs de 16 bits">En vivo</button>
-        <button type="button" id="modePano" aria-pressed="false" title="Panorama equirectangular 360° HDR renderizado con micro-desplazamiento adaptativo en Blender 4.2.7 Cycles">Observatorio 360°</button>
-        <button type="button" id="modeCine" aria-pressed="false" title="Secuencia cronológica volumétrica renderizada en Blender Cycles">Cine Cycles</button>
+        <button type="button" id="modePano" aria-pressed="false" title="Panorama equirectangular 360° HDR renderizado con micro-desplazamiento adaptativo en Blender 4.2.7 Cycles"><span class="hide-sm">Observatorio </span>360°</button>
+        <button type="button" id="modeCine" aria-pressed="false" title="Secuencia cronológica volumétrica renderizada en Blender Cycles">Cine<span class="hide-sm"> Cycles</span></button>
       </div>
-      <button type="button" class="btn-glass" id="btnProvenance" aria-pressed="false" title="Colorear el relieve según qué píxeles provienen de altimetría/estéreo medido, fotoclinometría derivada o micro-relieve sintetizado (tecla M)">¿Qué está medido?</button>
+      <button type="button" class="btn-glass" id="btnProvenance" aria-pressed="false" title="Colorear el relieve según qué píxeles provienen de altimetría/estéreo medido, fotoclinometría derivada o micro-relieve sintetizado (tecla M)">¿<span class="hide-sm">Qué está </span>Medido?</button>
+      <button type="button" class="btn-glass" id="btnImmersive" aria-label="Solo cielo (ocultar o mostrar controles)" aria-pressed="false" title="Ocultar o mostrar controles para contemplar el cielo despejado (tecla H)">⛶<span class="hide-sm"> Solo cielo</span></button>
     </div>
   </div>
 
@@ -240,39 +261,42 @@
 
   <div id="splitBanner" hidden>Izquierda: estación elegida · Derecha: Tierra (Costa de Hawái, 1,00 au)</div>
 
-  <div id="probeToast" role="status" aria-live="polite">
-    Arrastra el <b>Sol</b> para cambiar la hora, gira el cielo o haz clic en cualquier punto para medir <b>W·m⁻²·sr⁻¹</b> y su curva espectral.
-  </div>
-
-  <!-- Muelle inferior limpio: Momento + 13 mundos + botón Instrumentos -->
-  <section class="obs-dock" aria-label="Controles rápidos de momento y mundos">
-    <div class="obs-dock-top">
-      <div class="obs-moment-bar" id="liveMomentRow">
-        <label for="slElev">☀ Momento:</label>
-        <input type="range" id="slElev" min="-4" max="75" step="0.1" value="3.2">
-        <b class="num" id="valElev" style="min-width:48px">3,2°</b>
-        <button type="button" class="preset-el" data-el="2.2" style="padding:3px 8px;font-size:11.5px">Ocaso</button>
-        <button type="button" class="preset-el" data-el="15" style="padding:3px 8px;font-size:11.5px">Tarde</button>
-        <button type="button" class="preset-el" data-el="54" style="padding:3px 8px;font-size:11.5px">Mediodía</button>
-      </div>
-
-      <div class="obs-moment-bar" id="bakedPanoRow" hidden>
-        <span class="note" style="color:var(--gold)">✦ Sol y multirrebote horneados en Blender Cycles (360° HDR)</span>
-        <button type="button" id="btnResumeLive" class="primary" style="padding:4px 11px;font-size:12px">Continuar en vivo desde esta vista →</button>
-      </div>
-
-      <div class="obs-dock-btns">
-        <button type="button" id="btnCenterSun" title="Apuntar la cámara hacia la posición actual del Sol">☉ Mirar al Sol</button>
-        <button type="button" id="btnSplit" aria-pressed="false" title="Comparar en pantalla partida con la Tierra a igual elevación solar">◫ Comparar Tierra</button>
-        <button type="button" id="btnToggleLab" class="primary" aria-expanded="false" aria-controls="labDrawer" title="Abrir telescopio solar ND, espectrómetro de 32 bandas, penumbra y telemetría (tecla I)">◉ Instrumentos / Medir</button>
-      </div>
+  <!-- Pila inferior sin colisiones: lectura fotométrica + muelle de controles -->
+  <div class="obs-bottom-stack">
+    <div id="probeToast" role="status" aria-live="polite">
+      Arrastra el <b>Sol</b> para cambiar la hora, pellizca para hacer zoom o toca cualquier punto para medir <b>W·m⁻²·sr⁻¹</b> y su espectro.
     </div>
 
-    <div class="obs-world-strip" id="worldTabs" role="tablist" aria-label="Seleccionar estación del Sistema Solar"></div>
-  </section>
+    <section class="obs-dock" aria-label="Controles rápidos de momento y mundos">
+      <div class="obs-dock-top">
+        <div class="obs-moment-bar" id="liveMomentRow">
+          <label for="slElev">☀<span class="hide-sm"> Momento:</span></label>
+          <input type="range" id="slElev" min="-4" max="75" step="0.1" value="3.2">
+          <b class="num" id="valElev" style="min-width:42px">3,2°</b>
+          <button type="button" class="preset-el" data-el="2.2" style="padding:3px 8px;font-size:11.5px">Ocaso</button>
+          <button type="button" class="preset-el" data-el="15" style="padding:3px 8px;font-size:11.5px">Tarde</button>
+          <button type="button" class="preset-el" data-el="54" style="padding:3px 8px;font-size:11.5px">Mediodía</button>
+        </div>
 
-  <!-- Cajón deslizante de Instrumentos / Laboratorio (cero reflujo del lienzo) -->
+        <div class="obs-moment-bar" id="bakedPanoRow" hidden>
+          <span class="note" style="color:var(--gold)">✦ 360° HDR Cycles<span class="hide-sm"> · Sol y multirrebote horneados</span></span>
+          <button type="button" id="btnResumeLive" class="primary" style="padding:4px 10px;font-size:12px">En vivo →</button>
+        </div>
+
+        <div class="obs-dock-btns">
+          <button type="button" id="btnCenterSun" aria-label="Mirar al Sol" title="Apuntar la cámara hacia la posición actual del Sol">☉<span class="hide-sm"> Mirar al Sol</span></button>
+          <button type="button" id="btnSplit" aria-label="Comparar con la Tierra" aria-pressed="false" title="Comparar en pantalla partida con la Tierra a igual elevación solar">◫<span class="hide-sm"> Comparar Tierra</span></button>
+          <button type="button" id="btnToggleLab" class="primary" aria-expanded="false" aria-controls="labDrawer" title="Abrir telescopio solar ND, espectrómetro de 32 bandas, penumbra y telemetría (tecla I)">◉ <span class="hide-sm">Instrumentos / </span>Medir</button>
+        </div>
+      </div>
+
+      <div class="obs-world-strip" id="worldTabs" role="tablist" aria-label="Seleccionar estación del Sistema Solar"></div>
+    </section>
+  </div>
+
+  <!-- Cajón deslizante / hoja inferior de Instrumentos / Laboratorio (cero reflujo del lienzo) -->
   <aside class="obs-drawer" id="labDrawer" inert aria-label="Instrumentos astrofísicos y fotométricos">
+    <div class="drawer-grabber" aria-hidden="true"></div>
     <div class="obs-drawer-head">
       <div>
         <strong style="font-family:var(--serif);font-size:17px;color:#fff">Instrumentos y telemetría</strong>
@@ -326,6 +350,13 @@
         <button type="button" id="toneAgx" class="on" aria-pressed="true" title="Curva fílmica AgX: preserva el matiz en aureolas intensas sin virar a amarillo ni cian">AgX</button>
         <button type="button" id="tonePbr" aria-pressed="false" title="Curva Khronos PBR Neutral para inspección colorimétrica directa">PBR Neutral</button>
       </div>
+    </div>
+
+    <div class="ctl-row" style="gap:5px;flex-wrap:wrap">
+      <span class="note" style="min-width:96px">Altura rápida:</span>
+      <button type="button" class="preset-el" data-el="2.2">Ocaso (2,2°)</button>
+      <button type="button" class="preset-el" data-el="15">Tarde (15°)</button>
+      <button type="button" class="preset-el" data-el="54">Mediodía (54°)</button>
     </div>
 
     <div class="ctl-row">

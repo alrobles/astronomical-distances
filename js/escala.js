@@ -50,7 +50,7 @@
     tr.dataset.idx = String(idx);
     tr.style.cursor = "pointer";
     tr.innerHTML =
-      "<td><button type='button' style='background:transparent;border:0;padding:0;color:inherit;font:inherit;text-align:left;min-height:0'>" + b.name + "</button></td>" +
+      "<td><button type='button' class='tbl-world-btn'>" + b.name + "</button></td>" +
       "<td>" + b.r.toFixed(2).replace(".", ",") + "</td>" +
       "<td>" + fmtTheta(g) + "</td>" +
       "<td>" + (g.irradianceWm2 >= 100 ? Math.round(g.irradianceWm2) : g.irradianceWm2.toFixed(2).replace(".", ",")) + "</td>" +
@@ -108,20 +108,22 @@
 
     var cols = REF_BODIES.length + 1;
     var stepX = W / (cols + 0.4);
-    var cy = H * 0.48;
+    var compact = stepX < 58;
+    var cy = compact ? H * 0.44 : H * 0.48;
+    var topBox = compact ? 48 : 28;
 
-    function drawPhysicalSunDisk(cx, rAU, labelTop, labelSub, highlight) {
+    function drawPhysicalSunDisk(colIdx, cx, rAU, labelTop, labelSub, highlight) {
       var g = Astro.solarGeometry(rAU);
       var radPx = 0.5 * g.thetaDeg * pxPerDeg;
 
       if (highlight) {
         disksCtx.strokeStyle = "rgba(240, 192, 0, 0.45)";
         disksCtx.lineWidth = 1;
-        disksCtx.strokeRect(cx - stepX * 0.46, 28, stepX * 0.92, H - 38);
+        disksCtx.strokeRect(cx - stepX * 0.46, topBox, stepX * 0.92, H - topBox - (compact ? 46 : 10));
       }
 
       if (radPx >= 1.2) {
-        var rClip = Math.min(H * 0.44, radPx);
+        var rClip = Math.min(H * 0.40, radPx);
         var grad = disksCtx.createRadialGradient(cx, cy, rClip * 0.05, cx, cy, rClip);
         // Mismo brillo central físico con oscurecimiento de limbo rojizo Neckel & Labs!
         grad.addColorStop(0.0, "rgb(255, 252, 242)");
@@ -148,41 +150,56 @@
         disksCtx.stroke();
       }
 
+      var yName = H - 24, yVal = H - 10;
+      if (compact) {
+        var odd = (colIdx % 2) === 1;
+        yName = odd ? (H - 16) : (H - 38);
+        yVal = odd ? (H - 5) : (H - 27);
+        disksCtx.strokeStyle = "rgba(154, 164, 176, 0.16)";
+        disksCtx.beginPath();
+        disksCtx.moveTo(cx, H - 48);
+        disksCtx.lineTo(cx, yName - 9);
+        disksCtx.stroke();
+      }
+
       disksCtx.fillStyle = highlight ? "#f0c000" : "#dbe3ea";
-      disksCtx.font = (highlight ? "bold " : "") + "11px system-ui, sans-serif";
+      disksCtx.font = (highlight ? "bold " : "") + (compact ? "9.5px" : "11px") + " system-ui, sans-serif";
       disksCtx.textAlign = "center";
-      disksCtx.fillText(labelTop, cx, H - 24);
+      disksCtx.fillText(labelTop, cx, yName);
       disksCtx.fillStyle = "#8b949e";
-      disksCtx.font = "10.5px ui-monospace, Menlo, monospace";
-      disksCtx.fillText(labelSub, cx, H - 10);
+      disksCtx.font = (compact ? "9px" : "10.5px") + " ui-monospace, Menlo, monospace";
+      disksCtx.fillText(labelSub, cx, yVal);
     }
 
     // Columna 0: distancia actual del deslizador
     var gCur = Astro.solarGeometry(curR);
-    drawPhysicalSunDisk(stepX * 0.75, curR, "Tu nave", fmtTheta(gCur), true);
+    drawPhysicalSunDisk(0, stepX * 0.75, curR, compact ? "Nave" : "Tu nave", fmtTheta(gCur), true);
 
     for (var i = 0; i < REF_BODIES.length; i++) {
       var b = REF_BODIES[i];
       var gb = Astro.solarGeometry(b.r);
-      var shortN = b.name.replace(" (peri.)", " p.").replace(" (afel.)", " a.").replace(" (media)", "");
-      drawPhysicalSunDisk(stepX * (i + 1.75), b.r, shortN, fmtTheta(gb), false);
+      var shortN = compact
+        ? b.name.replace("Mercurio (peri.)", "Merc. p.").replace("Mercurio (afel.)", "Merc. a.").replace(" (media)", "")
+        : b.name.replace(" (peri.)", " p.").replace(" (afel.)", " a.").replace(" (media)", "");
+      drawPhysicalSunDisk(i + 1, stepX * (i + 1.75), b.r, shortN, fmtTheta(gb), false);
     }
   }
 
   function drawConeAndPulse(nowMs) {
     var s = fitCanvas(coneCv, coneCtx);
     var W = s.w, H = s.h;
+    var narrow = W < 560;
     coneCtx.fillStyle = "#06090f";
     coneCtx.fillRect(0, 0, W, H);
 
-    var xSun = 44, yMid = H * 0.54;
-    var xMax = W - 36;
+    var xSun = narrow ? 30 : 44, yMid = narrow ? H * 0.58 : H * 0.54;
+    var xMax = W - (narrow ? 22 : 36);
     function xOfAU(r) {
       return xSun + (Math.sqrt(r) / Math.sqrt(MAX_AU)) * (xMax - xSun);
     }
 
     // Dibujar cono divergente de haces de fotones
-    var spreadMax = H * 0.34;
+    var spreadMax = H * (narrow ? 0.30 : 0.34);
     coneCtx.save();
     var coneGrad = coneCtx.createLinearGradient(xSun, yMid, xMax, yMid);
     coneGrad.addColorStop(0.0, "rgba(240, 192, 0, 0.34)");
@@ -204,14 +221,19 @@
       coneCtx.lineWidth = 1;
       coneCtx.strokeRect(xw - 3, yMid - halfH, 6, 2 * halfH);
       coneCtx.fillStyle = "#7f8896";
-      coneCtx.font = "10px ui-monospace, Menlo, monospace";
+      coneCtx.font = (narrow ? "9px" : "10px") + " ui-monospace, Menlo, monospace";
       coneCtx.textAlign = "center";
-      coneCtx.fillText(nAU + " au (1/" + (nAU * nAU) + ")", xw, yMid - halfH - 5);
+      if (!narrow) {
+        coneCtx.fillText(nAU + " au (1/" + (nAU * nAU) + ")", xw, yMid - halfH - 5);
+      } else if (nAU === 1 || nAU === 3) {
+        coneCtx.fillText(nAU + "au(1/" + (nAU * nAU) + ")", xw, yMid - halfH - (nAU === 1 ? 4 : 13));
+      }
     });
 
     // Planetas en el eje
     REF_BODIES.forEach(function (b, idx) {
       if (idx === 1) return; // omitir afelio de Mercurio para no solapar etiquetas
+      if (narrow && (idx === 2 || idx === 4)) return; // evitar solape en el Sistema Solar interior en móvil
       var xp = xOfAU(b.r);
       coneCtx.fillStyle = b.col;
       coneCtx.beginPath();
@@ -219,9 +241,11 @@
       coneCtx.fill();
       if (idx % 2 === 0 || b.r > 4) {
         coneCtx.fillStyle = "#9aa4b0";
-        coneCtx.font = "10px system-ui, sans-serif";
+        coneCtx.font = (narrow ? "9.2px" : "10px") + " system-ui, sans-serif";
         coneCtx.textAlign = "center";
-        coneCtx.fillText(b.name.split(" ")[0], xp, yMid + (idx % 2 === 0 ? 15 : -10));
+        var pName = b.name.split(" ")[0];
+        if (narrow && pName === "Mercurio") pName = "Merc.";
+        coneCtx.fillText(pName, xp, yMid + (idx % 2 === 0 ? 15 : -10));
       }
     });
 
@@ -235,9 +259,10 @@
     coneCtx.fillRect(xShip - 4, yMid - 18, 8, 36);
     coneCtx.strokeRect(xShip - 4, yMid - 18, 8, 36);
     coneCtx.fillStyle = "#f0c000";
-    coneCtx.font = "bold 11px ui-monospace, Menlo, monospace";
+    coneCtx.font = "bold " + (narrow ? "10px" : "11px") + " ui-monospace, Menlo, monospace";
     coneCtx.textAlign = "center";
-    coneCtx.fillText("tarjeta: " + (gCur.irradianceWm2 >= 100 ? Math.round(gCur.irradianceWm2) : gCur.irradianceWm2.toFixed(1)) + " W/m²", xShip, H - 10);
+    var lblCardX = Math.max(62, Math.min(W - 62, xShip));
+    coneCtx.fillText("tarjeta: " + (gCur.irradianceWm2 >= 100 ? Math.round(gCur.irradianceWm2) : gCur.irradianceWm2.toFixed(1)) + " W/m²", lblCardX, H - 8);
 
     // Sol en el origen
     coneCtx.fillStyle = "#ffd43b";

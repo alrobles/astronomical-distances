@@ -65,6 +65,7 @@ hpc/hdr_packager.py             codificador HDR Dual-WebP con mapa de ganancia R
 hpc/blender_sky_worker.py       worker de animaciones volumétricas para Blender 4.2.7 Cycles
 hpc/submit_kuhpc.py             orquestador Slurm en sixhour (vídeos y panoramas 360° HDR)
 tests/check.js                  suite automática de física, colorimetría, DEMs y activos KU HPC
+tests/mobile_check.py           suite E2E Playwright para vistas móviles (retrato/paisaje, gestos y accesibilidad)
 docs/AGENT_DISCUSSIONS.md       registro de paneles multi-agente (Antigravity + Devin + Muse)
 ```
 
@@ -75,7 +76,10 @@ docs/AGENT_DISCUSSIONS.md       registro de paneles multi-agente (Antigravity + 
 for f in js/*.js tests/*.js; do node --check "$f" || exit 1; done
 node tests/check.js
 
-# Compuerta estática de calidad Python para todo el pipeline de KU HPC
+# Suite E2E móvil con Playwright (320x568, 375x667, 390x844, 844x390 paisaje, pellizco multitáctil y modo Cine)
+python3 tests/mobile_check.py
+
+# Compuerta estática de calidad Python para todo el pipeline y pruebas
 python-factory-gate --with-ruff .
 ```
 

@@ -839,6 +839,21 @@
     tonemapRadianceToSRGB: tonemapRadianceToSRGB
   };
 
+  if (typeof document !== "undefined" && document.querySelector) {
+    var centerActiveAltNav = function () {
+      var nav = document.querySelector(".alt-nav");
+      var cur = nav && nav.querySelector("a.cur");
+      if (nav && cur && nav.scrollWidth > nav.clientWidth) {
+        nav.scrollLeft = Math.max(0, cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) * 0.5);
+      }
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", centerActiveAltNav);
+    } else {
+      centerActiveAltNav();
+    }
+  }
+
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.Astro = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);
