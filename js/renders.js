@@ -1,4 +1,4 @@
-/* js/renders.js — Archivo completo KU HPC v2.0 (13 Panoramas 360° HDR Dual-WebP + 7 Vídeos Cycles
+/* js/renders.js — Archivo completo Cycles v2.0 (13 Panoramas 360° HDR Dual-WebP + 7 Vídeos Cycles
  * sincronizados en orientación y Sol horneado con WebGL2 + ADL2 + DEM R16UI en vivo, sin falsos fallbacks) */
 (function () {
   "use strict";
@@ -9,7 +9,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  var HPC_STATIONS = [
+  var CYCLES_STATIONS = [
     { scene: "mercury",       rAU: 0.3075, theta: "104,0' (1,73°)", ev: "−2,4 EV", bounces: 2,  elev: 1.6,  az: 90,  yaw: 90,  hasVideo: true,  badge: "360° HDR + Vídeo", title: "Mercurio · Cuenca 90,85° O (Doble amanecer 3:2)", desc: "DEM MESSENGER MLA+MDIS (665 m) con micro-cráteres desplazados y disco solar gigante en perihelio." },
     { scene: "venus_surface", rAU: 0.7233, theta: "44,2'",          ev: "−0,2 EV", bounces: 20, elev: 38.0, az: 20,  yaw: 20,  hasVideo: false, badge: "360° HDR + DEM",   title: "Venus · Pie de Maxwell Montes (0 km, 92 bar)", desc: "Escarpe de 9,4 km medido por el radar de Magellan con lajas basálticas tipo Venera bajo bóveda difusa naranja." },
     { scene: "venus_clouds",  rAU: 0.7233, theta: "44,2'",          ev: "−0,7 EV", bounces: 22, elev: 24.0, az: 0,   yaw: 0,   hasVideo: true,  badge: "360° HDR + Vídeo", title: "Venus · Interior del banco de H₂SO₄ (55 km)", desc: "22 rebotes volumétricos múltiples dentro de la capa templada (~0,5 bar) con absorción azul de azufre." },
@@ -25,7 +25,7 @@
     { scene: "pluto",         rAU: 39.482, theta: "0,81'",          ev: "+9,3 EV", bounces: 6,  elev: 8.5,  az: 255, yaw: 255, hasVideo: true,  badge: "360° HDR + Vídeo", title: "Plutón · Sputnik Planitia y Al-Idrisi Montes", desc: "DEM New Horizons (300 m) con celdas de N₂, bloques de H₂O con SSS, penumbra de 24 cm/km y estratos de bruma." }
   ];
 
-  var curItem = HPC_STATIONS[5];
+  var curItem = CYCLES_STATIONS[5];
   var refMode = "pano"; // "pano" | "video"
   var camYaw = curItem.yaw;
   var camPitch = 9.5;
@@ -35,7 +35,7 @@
 
   var panoCv = $("panoCmpCanvas");
   var liveCv = $("liveCmpCanvas");
-  var videoEl = $("hpcVideo");
+  var videoEl = $("cyclesVideo");
   var statusBox = $("panoStatusOverlay");
   var statusMsg = $("panoStatusMsg");
   var retryBtn = $("btnRetryPano");
@@ -235,7 +235,7 @@
     $("slCmpElev").value = String(liveElev);
     $("cmpTitle").textContent = item.title;
     $("lnkOpenPano").href = "cielo.html#" + item.scene + "&mode=pano360";
-    $("hpcTechMeta").innerHTML =
+    $("cyclesTechMeta").innerHTML =
       "<b>Cycles 4.2.7:</b> θ☉ = " + item.theta + " · exposición " + item.ev +
       " · rumbo solar " + Math.round(curAz) + "° · <code>volume_bounces = " + item.bounces + "</code>";
 
@@ -243,7 +243,7 @@
     if (refMode === "video" && !item.hasVideo) setRefMode("pano");
     else if (refMode === "video") setRefMode("video");
 
-    Array.prototype.forEach.call($("hpcGallery").children, function (card) {
+    Array.prototype.forEach.call($("cyclesGallery").children, function (card) {
       card.classList.toggle("active", card.dataset.scene === item.scene);
     });
 
@@ -284,8 +284,8 @@
     ensureAssetsFor(curItem);
   });
 
-  var gal = $("hpcGallery");
-  HPC_STATIONS.forEach(function (it) {
+  var gal = $("cyclesGallery");
+  CYCLES_STATIONS.forEach(function (it) {
     var card = document.createElement("article");
     card.className = "gcard" + (it.scene === curItem.scene ? " active" : "");
     card.dataset.scene = it.scene;

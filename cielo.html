@@ -184,7 +184,7 @@
       <a href="cielo.html" class="cur" aria-current="page">observatorio</a> ·
       <a href="escala.html">escala angular y 1/r²</a> ·
       <a href="mercurio.html">doble amanecer (Mercurio)</a> ·
-      <a href="renders.html">archivo KU HPC →</a>
+      <a href="renders.html">archivo 360° y cine →</a>
     </p>
   </div>
 </header>
@@ -193,7 +193,7 @@
   <canvas id="skyCanvas" tabindex="0" aria-label="Cielo y relieve planetario. Arrastra el Sol para cambiar su elevación, arrastra el cielo para girar la vista, usa la rueda para hacer zoom y haz clic para medir radiancia y espectro."></canvas>
 
   <div id="cineWrap" hidden>
-    <video id="cineVideo" loop muted playsinline controls preload="metadata" aria-label="Secuencia volumétrica renderizada en Blender Cycles sobre KU HPC">
+    <video id="cineVideo" loop muted playsinline controls preload="metadata" aria-label="Secuencia volumétrica renderizada en Blender Cycles">
       <source id="cineSrcWebm" src="" type="video/webm">
       <source id="cineSrcMp4" src="" type="video/mp4">
     </video>
@@ -215,8 +215,8 @@
     <div class="obs-top-actions">
       <div class="seg glass-pill" role="group" aria-label="Modo de visualización física">
         <button type="button" id="modeLive" class="on" aria-pressed="true" title="Ray-tracer físico en tiempo real con espectros de 41 bandas (ADL2) y DEMs de 16 bits">En vivo</button>
-        <button type="button" id="modePano" aria-pressed="false" title="Panorama equirectangular 360° HDR renderizado con micro-desplazamiento adaptativo en Blender 4.2.7 Cycles (KU HPC)">Observatorio 360°</button>
-        <button type="button" id="modeCine" aria-pressed="false" title="Secuencia cronológica volumétrica renderizada en KU HPC">Cine HPC</button>
+        <button type="button" id="modePano" aria-pressed="false" title="Panorama equirectangular 360° HDR renderizado con micro-desplazamiento adaptativo en Blender 4.2.7 Cycles">Observatorio 360°</button>
+        <button type="button" id="modeCine" aria-pressed="false" title="Secuencia cronológica volumétrica renderizada en Blender Cycles">Cine Cycles</button>
       </div>
       <button type="button" class="btn-glass" id="btnProvenance" aria-pressed="false" title="Colorear el relieve según qué píxeles provienen de altimetría/estéreo medido, fotoclinometría derivada o micro-relieve sintetizado (tecla M)">¿Qué está medido?</button>
     </div>

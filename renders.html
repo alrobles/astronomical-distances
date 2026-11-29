@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Archivo KU HPC · 13 Panoramas 360° HDR y Cine Volumétrico vs WebGL2</title>
-<meta name="description" content="Comparativa sincronizada entre los 13 panoramas 360° HDR con micro-desplazamiento adaptativo + 7 animaciones renderizadas con Blender 4.2.7 Cycles en KU HPC y el motor WebGL2 en tiempo real.">
+<title>Archivo 360° HDR y Cine Volumétrico · Blender Cycles vs WebGL2</title>
+<meta name="description" content="Comparativa sincronizada entre los 13 panoramas 360° HDR con micro-desplazamiento adaptativo + 7 animaciones renderizadas con Blender 4.2.7 Cycles y el motor WebGL2 en tiempo real.">
 <link rel="stylesheet" href="css/style.css">
 <style>
   body { min-height: 100%; height: auto; }
-  .hpc-main {
+  .cycles-main {
     max-width: 1240px;
     width: 100%;
     margin: 0 auto;
@@ -150,18 +150,18 @@
 <body>
 <header class="sim-head">
   <div class="sim-toprow">
-    <h1>Archivo KU HPC · Cycles 360° HDR vs WebGL2 <span>13 panoramas equirectangulares con micro-desplazamiento + 7 secuencias volumétricas</span></h1>
+    <h1>Archivo 360° HDR y Cine · Cycles vs WebGL2 <span>13 panoramas equirectangulares con micro-desplazamiento + 7 secuencias volumétricas</span></h1>
     <p class="alt-nav">
       <a href="index.html">← portada</a> ·
       <a href="cielo.html">observatorio</a> ·
       <a href="escala.html">escala angular y 1/r²</a> ·
       <a href="mercurio.html">doble amanecer (Mercurio)</a> ·
-      <a href="renders.html" class="cur" aria-current="page">archivo KU HPC</a>
+      <a href="renders.html" class="cur" aria-current="page">archivo 360° y cine</a>
     </p>
   </div>
 </header>
 
-<main class="hpc-main">
+<main class="cycles-main">
   <section class="compare-card" aria-label="Comparador sincronizado entre Blender Cycles y WebGL2">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
       <div>
@@ -169,7 +169,7 @@
         <p class="note" style="margin:3px 0 0" id="cmpSubtitle">Arrastra o usa las flechas en cualquiera de los dos visores para girar en sincronía la referencia 360° de Blender Cycles (izquierda) y el ray-tracer WebGL2 + DEM R16UI en vivo (derecha).</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <div class="seg" role="group" aria-label="Fuente de referencia HPC">
+        <div class="seg" role="group" aria-label="Fuente de referencia Cycles">
           <button type="button" id="btnRefPano" class="on" aria-pressed="true">Panorama 360° HDR</button>
           <button type="button" id="btnRefVideo" aria-pressed="false">Animación Cine</button>
         </div>
@@ -181,18 +181,18 @@
     <div class="compare-grid">
       <div>
         <div class="media-box">
-          <canvas id="panoCmpCanvas" tabindex="0" aria-label="Panorama 360 grados HDR renderizado en Blender Cycles sobre KU HPC. Usa las flechas o arrastra para girar."></canvas>
+          <canvas id="panoCmpCanvas" tabindex="0" aria-label="Panorama 360 grados HDR renderizado en Blender Cycles. Usa las flechas o arrastra para girar."></canvas>
           <div id="panoStatusOverlay">
             <span id="panoStatusMsg">Cargando referencia 360° Cycles HDR…</span>
             <button type="button" id="btnRetryPano" hidden>Reintentar descarga 360°</button>
           </div>
-          <video id="hpcVideo" hidden loop muted playsinline controls preload="none" poster="assets/renders/mars.png" aria-label="Animación volumétrica renderizada en Blender 4.2.7 Cycles sobre KU HPC">
+          <video id="cyclesVideo" hidden loop muted playsinline controls preload="none" poster="assets/renders/mars.png" aria-label="Animación volumétrica renderizada en Blender 4.2.7 Cycles">
             <source id="srcWebm" src="assets/renders/mars.webm" type="video/webm">
             <source id="srcMp4" src="assets/renders/mars.mp4" type="video/mp4">
           </video>
           <span class="media-tag" id="leftMediaTag" aria-live="polite">Blender 4.2.7 Cycles · Panorama 360° HDR Dual-WebP</span>
         </div>
-        <p class="note" id="hpcTechMeta" style="margin:7px 2px 0">—</p>
+        <p class="note" id="cyclesTechMeta" style="margin:7px 2px 0">—</p>
       </div>
 
       <div>
@@ -209,10 +209,10 @@
     </div>
   </section>
 
-  <section aria-label="Galería de las 13 estaciones planetarias renderizadas en KU HPC">
-    <h2 style="font-family:var(--serif);margin:0 0 6px;font-size:21px">Las trece estaciones planetarias en KU HPC (`sixhour`)</h2>
+  <section aria-label="Galería de las 13 estaciones planetarias renderizadas en Blender Cycles">
+    <h2 style="font-family:var(--serif);margin:0 0 6px;font-size:21px">Las trece estaciones planetarias de referencia</h2>
     <p class="note" style="margin:0">Generadas en Blender 4.2.7 Cycles con malla anular polar sobre DEMs reales NASA PDS / USGS, subdivisión adaptativa experimental para el micro-relieve de primer plano, dispersión subsuperficial Random-Walk en hielos (Plutón y Europa), océano dieléctrico en Hawái y empaquetado HDR <b>Dual-WebP (Base AgX + Mapa de ganancia RGB log₂)</b>.</p>
-    <div class="gallery-grid" id="hpcGallery"></div>
+    <div class="gallery-grid" id="cyclesGallery"></div>
   </section>
 </main>
 

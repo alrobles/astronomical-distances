@@ -201,7 +201,7 @@
     if (state.viewMode === "pano360") {
       parts.push(loadedFlags.pano[w.id] ? "360° Cycles HDR" : "Cargando 360°…");
     } else if (state.viewMode === "cine") {
-      parts.push("Vídeo Cycles HPC");
+      parts.push("Vídeo Cycles");
     } else {
       parts.push((st.profileId && loadedFlags.adl[st.profileId]) ? "ADL2 41λ" : "SOS 3λ");
       if (st.demId) parts.push(loadedFlags.dem[st.demId] ? "DEM 16-bit" : "DEM…");

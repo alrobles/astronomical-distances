@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>El mismo Sol, trece cielos distintos · Simulaciones reales de distancias astronómicas</title>
-<meta name="description" content="Observatorio planetario interactivo en español construido sobre astrofísica, espectros de 41 bandas, topografía real NASA PDS / USGS y panoramas 360° HDR en Blender Cycles sobre KU HPC. Sin librerías.">
+<meta name="description" content="Observatorio planetario interactivo en español construido sobre astrofísica, espectros de 41 bandas, topografía real NASA PDS / USGS y panoramas 360° HDR en Blender Cycles. Sin librerías.">
 <meta name="theme-color" content="#05070b">
 <meta property="og:type" content="website">
 <meta property="og:title" content="El mismo Sol, trece cielos distintos">
-<meta property="og:description" content="Cómo se ven realmente el Sol, el relieve y las sombras desde cada mundo del Sistema Solar: ray-tracing WebGL2 + DEMs NASA/USGS + panoramas 360° Cycles en KU HPC.">
+<meta property="og:description" content="Cómo se ven realmente el Sol, el relieve y las sombras desde cada mundo del Sistema Solar: ray-tracing WebGL2 + DEMs NASA/USGS + panoramas 360° HDR en Blender Cycles.">
 <meta property="og:locale" content="es_ES">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305070b'/%3E%3Ccircle cx='16' cy='16' r='6.2' fill='%23f0c000'/%3E%3Ccircle cx='16' cy='16' r='11.5' fill='none' stroke='%234dabf7' stroke-width='1.3' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='27.5' cy='16' r='2' fill='%234dabf7'/%3E%3C/svg%3E">
 <style>
@@ -230,7 +230,7 @@
     <b>El mismo Sol, <em>trece cielos</em></b>
     <span>distancias astronómicas, espectros y relieve planetario</span>
   </a>
-  <span class="chip" title="HTML, CSS y JavaScript puro sin dependencias externas">0 librerías · WebGL2 + HPC</span>
+  <span class="chip" title="HTML, CSS y JavaScript puro sin dependencias externas">0 librerías · WebGL2 + Cycles 360°</span>
   <nav class="top-nav" aria-label="Navegación principal">
     <a href="#cadena">Las vistas</a>
     <a href="#ciencia">La física</a>
@@ -274,7 +274,7 @@
   <section class="band" id="cadena" tabindex="-1">
     <div class="band-head">
       <h2>Del cielo contemplativo a la fotometría espectral, en cuatro actos</h2>
-      <p>Cada vista resuelve una faceta del mismo problema físico con constantes IAU exactas, <b>tablas espectrales de 41 bandas</b>, modelos digitales de elevación abiertos (NASA PDS / USGS) y panoramas 360° en <b>KU HPC</b>.</p>
+      <p>Cada vista resuelve una faceta del mismo problema físico con constantes IAU exactas, <b>tablas espectrales de 41 bandas</b>, modelos digitales de elevación abiertos (NASA PDS / USGS) y panoramas 360° HDR por trazado de caminos Monte Carlo.</p>
     </div>
 
     <div class="timeline">
@@ -291,7 +291,7 @@
               <span class="hint">Izquierda: Cráter Gale en Marte (ocaso azul) · Derecha: costa volcánica de Hawái (Tierra)</span>
             </span>
             <span class="card-body">
-              <span class="card-tag">Simulador principal · En vivo + Observatorio 360° + Cine HPC</span>
+              <span class="card-tag">Simulador principal · En vivo + Observatorio 360° + Cine Cycles</span>
               <h3>El Sol, el terreno y las sombras desde cada mundo</h3>
               <p>Arrastra el propio Sol sobre topografía medida por MESSENGER, Magellan, MOLA/HRSC, Galileo, Huygens y New Horizons. Despliega bajo demanda el <b>espectrómetro 380–780 nm</b>, el <b>telescopio ND</b>, la <b>penumbra finita</b> y la capa <b>¿Qué está medido?</b></p>
               <span class="card-go">Entrar al observatorio planetario →</span>
@@ -374,7 +374,7 @@
       <!-- ACTO 4 -->
       <div class="act">
         <div class="act-rail">
-          <p class="act-head"><span class="act-num">Acto 4</span><span class="act-title">Panoramas 360° HDR y cine en KU HPC</span></p>
+          <p class="act-head"><span class="act-num">Acto 4</span><span class="act-title">Panoramas 360° HDR y cine volumétrico</span></p>
           <p class="act-sub">13 estaciones 360° con micro-desplazamiento adaptativo + 7 secuencias volumétricas en Blender 4.2.7 Cycles.</p>
         </div>
         <div class="cards">
@@ -384,10 +384,10 @@
               <span class="hint">13 panoramas 360° HDR Dual-WebP + 7 animaciones Cycles frente a WebGL2 en vivo</span>
             </span>
             <span class="card-body">
-              <span class="card-tag">Cómputo KU HPC · Blender Cycles 4.2.7 + AgX HDR</span>
+              <span class="card-tag">Path-tracing Monte Carlo · Blender Cycles 4.2.7 + AgX HDR</span>
               <h3>Archivo completo 360° HDR y animaciones volumétricas</h3>
               <p>Trece panoramas equirectangulares con <b>micro-desplazamiento adaptativo</b>, dispersión subsuperficial en hielo y mapas de ganancia RGB log₂ confrontados con el motor WebGL2.</p>
-              <span class="card-go">Explorar los 13 panoramas 360° y vídeos HPC →</span>
+              <span class="card-go">Explorar los 13 panoramas 360° y secuencias Cycles →</span>
             </span>
           </a>
         </div>
@@ -398,7 +398,7 @@
   <section class="band" id="ciencia">
     <div class="band-head">
       <h2>Física verificada y procedencia abierta</h2>
-      <p>Cada activo precalculado en KU HPC declara su fuente instrumental exacta y pasa una suite automática en Node que verifica conservación energética, colorimetría CIE 1931 XYZ y precisión en 32 bits.</p>
+      <p>Cada activo precalculado declara su fuente instrumental exacta y pasa una suite automática en Node que verifica conservación energética, colorimetría CIE 1931 XYZ y precisión en 32 bits.</p>
     </div>
 
     <dl class="evidence">
@@ -448,14 +448,14 @@
       </div>
       <div class="route">
         <p class="rt">Ruta completa · 20 min</p>
-        <h3>Mecánica celeste y observatorio 360° HPC</h3>
+        <h3>Mecánica celeste y observatorio 360° HDR</h3>
         <p>Recorre la resonancia 3:2 y compara Cycles Monte Carlo con WebGL2.</p>
         <ol>
           <li><a href="mercurio.html">Doble amanecer en λ = 90,85° O</a></li>
           <li><a href="cielo.html#saturn&amp;mode=pano360">Observatorio 360° HDR en Saturno y Europa</a></li>
-          <li><a href="renders.html">Comparador lado a lado KU HPC vs tiempo real</a></li>
+          <li><a href="renders.html">Comparador lado a lado Cycles vs tiempo real</a></li>
         </ol>
-        <p class="go"><a href="renders.html">Abrir el archivo KU HPC →</a></p>
+        <p class="go"><a href="renders.html">Abrir el archivo 360° y cine →</a></p>
       </div>
     </div>
   </section>
@@ -464,7 +464,7 @@
 <footer class="foot">
   <div class="foot-in">
     <p>© 2026 alrobles Factory · Ángel Luis Robles Fernández · licencia MIT</p>
-    <p>HTML, CSS y JavaScript puro, sin librerías externas · Base <code>ADL2</code>, DEMs NASA/USGS y panoramas 360° en KU HPC (Blender 4.2.7 Cycles).</p>
+    <p>HTML, CSS y JavaScript puro, sin librerías externas · Base <code>ADL2</code>, DEMs NASA/USGS y panoramas 360° HDR (Blender 4.2.7 Cycles).</p>
     <nav aria-label="Enlaces del pie">
       <a href="https://alrobles.github.io/atomic-simulation/" rel="noopener">atomic-simulation (del átomo a la estrella)</a>
       <a href="https://github.com/alrobles/astronomical-distances" target="_blank" rel="noopener">Código en GitHub</a>
