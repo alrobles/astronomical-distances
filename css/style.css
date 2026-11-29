@@ -528,11 +528,19 @@ body.obs-body {
 
 .drawer-grabber {
   display: none;
-  width: 38px;
+  width: 100%;
+  padding: 6px 0 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.drawer-grabber::before {
+  content: "";
+  display: block;
+  width: 42px;
   height: 4px;
   border-radius: 999px;
-  background: rgba(161, 185, 211, 0.36);
-  margin: 0 auto 8px;
+  background: rgba(161, 185, 211, 0.42);
+  margin: 0 auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -762,8 +770,8 @@ body.obs-immersive .obs-top-float {
     gap: 5px;
   }
   .glass-pill { padding: 2px; }
-  .glass-pill.seg button { padding: 3px 8px; font-size: 11px; min-height: 28px; }
-  .btn-glass { padding: 3px 9px; font-size: 11px; min-height: 30px; white-space: nowrap; }
+  .glass-pill.seg button { padding: 4px 9px; font-size: 11.2px; min-height: 34px; }
+  .btn-glass { padding: 4px 10px; font-size: 11.2px; min-height: 36px; white-space: nowrap; }
 
   .obs-bottom-stack {
     left: max(8px, env(safe-area-inset-left));
@@ -788,15 +796,15 @@ body.obs-immersive .obs-top-float {
     gap: 4px;
   }
   .obs-dock-btns button {
-    padding: 4px 8px;
+    padding: 4px 9px;
     font-size: 11.5px;
-    min-height: 30px;
+    min-height: 36px;
     white-space: nowrap;
   }
   .obs-world-strip .wtab {
     min-width: 74px;
-    padding: 3px 8px;
-    min-height: 28px;
+    padding: 4px 8px;
+    min-height: 34px;
   }
   .obs-world-strip .wtab b { font-size: 11.5px; }
   .obs-world-strip .wtab small { display: none; }

@@ -89,6 +89,18 @@
       Math.cos(elRad) * Math.cos(azRad)
     ];
 
+    var obsAltKmVal = Math.max(baseKm + 0.0015, world.obsAltKm || 0.0017);
+    if (o.adlProfile && !o.adlProfile.isVacuum && ADLLoader) {
+      var adlIrr = ADLLoader.sampleADL2IrradianceXYZ(o.adlProfile, obsAltKmVal, sunDir[1], rAU);
+      var dirRGB = ADLLoader.xyzToLinearRec709(adlIrr.directXYZ[0], adlIrr.directXYZ[1], adlIrr.directXYZ[2]);
+      var difRGB = ADLLoader.xyzToLinearRec709(adlIrr.diffuseXYZ[0], adlIrr.diffuseXYZ[1], adlIrr.diffuseXYZ[2]);
+      ms = Object.assign({}, ms, {
+        obsDirectIrrRGB: [Math.max(0.0, dirRGB[0]), Math.max(0.0, dirRGB[1]), Math.max(0.0, dirRGB[2])],
+        obsDiffuseIrrRGB: [Math.max(0.0, difRGB[0]), Math.max(0.0, difRGB[1]), Math.max(0.0, difRGB[2])],
+        directTransRGB: ADLLoader.sampleADL2SunTransRGB(o.adlProfile, obsAltKmVal, sunDir[1])
+      });
+    }
+
     var irrVis = 0.22 * (ms.obsDirectIrrRGB[0] + ms.obsDiffuseIrrRGB[0]) +
                  0.70 * (ms.obsDirectIrrRGB[1] + ms.obsDiffuseIrrRGB[1]) +
                  0.08 * (ms.obsDirectIrrRGB[2] + ms.obsDiffuseIrrRGB[2]);
@@ -138,6 +150,7 @@
       enableMesopic: exposureMode === "adapted",
       toneMode: o.toneMode === "pbr" ? 1 : 0,
       showProvenance: !!o.showProvenance,
+      adlProfile: o.adlProfile || null,
       terrainCode: terrainCodeMap[world.terrainType] !== undefined ? terrainCodeMap[world.terrainType] : 1
     };
   }
@@ -280,10 +293,14 @@
     "uniform int uUseADL2;",
     "uniform sampler3D uAdlSkyTex;",
     "uniform sampler3D uAdlGndTex;",
+    "uniform sampler2D uAdlTSunTex;",
+    "uniform sampler2D uAdlOptics8Tex;",
+    "uniform vec3 uAdlM8XYZ[8];",
     "uniform float uAdlScaleMs;",
     "uniform ivec4 uAdlDims;",      // (nh, ns, nphi, nvSky)
     "uniform int uAdlNvGnd;",
     "uniform float uAdlTopKm;",
+    "uniform vec2 uRefractParams;", // (refractHorizonDeg, superRefractCritDeg)
     "",
     "// DEM real NASA PDS / USGS (R16UI) + 24 sectores de penumbra (RG16UI)",
     "uniform int uHasDEM;",
@@ -426,6 +443,77 @@
     "  }",
     "  xyz *= uAdlScaleMs / max(1e-4, uRAU * uRAU);",
     "  return max(vec3(0.0), XYZ_TO_REC709 * xyz);",
+    "}",
+    "",
+    "// Refracción atmosférica de Saemundsson/Bennett + superrefracción crítica (92 bar en Venus)",
+    "float refractOffsetRad(float appElevRad) {",
+    "  float r0Deg = uRefractParams.x;",
+    "  if (r0Deg <= 0.0) return 0.0;",
+    "  float eDeg = clamp(appElevRad * (180.0 / PI), -2.6, 89.99);",
+    "  if (eDeg >= 89.95) return 0.0;",
+    "  float argRad = (eDeg + 7.31 / (eDeg + 4.4)) * (PI / 180.0);",
+    "  float scale = 0.0290042 / max(1e-4, tan(argRad));",
+    "  return clamp(r0Deg * scale, 0.0, r0Deg * 1.45) * (PI / 180.0);",
+    "}",
+    "",
+    "vec3 applyInvRefraction(vec3 appDir) {",
+    "  if (uRefractParams.x <= 0.0) return appDir;",
+    "  float elApp = asin(clamp(appDir.y, -1.0, 1.0));",
+    "  float dEl = refractOffsetRad(elApp);",
+    "  if (dEl <= 1e-6) return appDir;",
+    "  float elTrue = max(-0.5 * PI + 1e-4, elApp - dEl);",
+    "  float horiz = length(appDir.xz);",
+    "  if (horiz < 1e-5) return appDir;",
+    "  float cs = cos(elTrue) / horiz;",
+    "  return vec3(appDir.x * cs, sin(elTrue), appDir.z * cs);",
+    "}",
+    "",
+    "vec3 apparentSunDir(vec3 geomSunDir) {",
+    "  if (uRefractParams.x <= 0.0) return geomSunDir;",
+    "  float elG = asin(clamp(geomSunDir.y, -1.0, 1.0));",
+    "  float elA = elG + refractOffsetRad(elG);",
+    "  elA = elG + refractOffsetRad(elA);",
+    "  elA = min(0.5 * PI - 1e-5, elG + refractOffsetRad(elA));",
+    "  float horiz = length(geomSunDir.xz);",
+    "  if (horiz < 1e-5) return geomSunDir;",
+    "  float cs = cos(elA) / horiz;",
+    "  return vec3(geomSunDir.x * cs, sin(elA), geomSunDir.z * cs);",
+    "}",
+    "",
+    "// Extinción solar directa y proyección colorimétrica de 8 bandas correlated-k (ADL2 Tipo 1)",
+    "void sampleADL2SunTrans8(float hKm, float muS, out vec4 tLo, out vec4 tHi) {",
+    "  int nh = uAdlDims.x, ns = uAdlDims.y;",
+    "  float uh = sqrt(clamp((hKm - uBaseKm) / max(1e-3, uAdlTopKm - uBaseKm), 0.0, 1.0)) * float(nh - 1);",
+    "  int ih0 = clamp(int(floor(uh)), 0, nh - 1);",
+    "  int ih1 = min(nh - 1, ih0 + 1);",
+    "  float fh = uh - float(ih0);",
+    "  float us = clamp(((sign(muS) * sqrt(abs(muS)) + 0.42) / 1.42) * float(ns - 1), 0.0, float(ns - 1));",
+    "  int is0 = clamp(int(floor(us)), 0, ns - 1);",
+    "  int is1 = min(ns - 1, is0 + 1);",
+    "  float fs = us - float(is0);",
+    "  vec4 a00 = texelFetch(uAdlTSunTex, ivec2(is0 * 2, ih0), 0);",
+    "  vec4 a01 = texelFetch(uAdlTSunTex, ivec2(is1 * 2, ih0), 0);",
+    "  vec4 a10 = texelFetch(uAdlTSunTex, ivec2(is0 * 2, ih1), 0);",
+    "  vec4 a11 = texelFetch(uAdlTSunTex, ivec2(is1 * 2, ih1), 0);",
+    "  tLo = mix(mix(a00, a01, fs), mix(a10, a11, fs), fh);",
+    "  vec4 b00 = texelFetch(uAdlTSunTex, ivec2(is0 * 2 + 1, ih0), 0);",
+    "  vec4 b01 = texelFetch(uAdlTSunTex, ivec2(is1 * 2 + 1, ih0), 0);",
+    "  vec4 b10 = texelFetch(uAdlTSunTex, ivec2(is0 * 2 + 1, ih1), 0);",
+    "  vec4 b11 = texelFetch(uAdlTSunTex, ivec2(is1 * 2 + 1, ih1), 0);",
+    "  tHi = mix(mix(b00, b01, fs), mix(b10, b11, fs), fh);",
+    "}",
+    "",
+    "vec3 project8BandsToRGB(float v[8], float scale) {",
+    "  vec3 xyz = vec3(0.0);",
+    "  for (int b = 0; b < 8; b++) xyz += uAdlM8XYZ[b] * v[b];",
+    "  return max(vec3(0.0), XYZ_TO_REC709 * (xyz * scale));",
+    "}",
+    "",
+    "vec3 sampleADL2SunTransRGB(float hKm, float muS) {",
+    "  vec4 tLo, tHi;",
+    "  sampleADL2SunTrans8(hKm, muS, tLo, tHi);",
+    "  float arr[8] = float[8](tLo.x, tLo.y, tLo.z, tLo.w, tHi.x, tHi.y, tHi.z, tHi.w);",
+    "  return clamp(project8BandsToRGB(arr, 1.0 / 1361.0), 0.0, 1.0);",
     "}",
     "",
     "// ===================== DEM REAL R16UI + PENUMBRA EXACTA f_u(q) =====================",
@@ -817,17 +905,19 @@
     "  return L1 + msContrib + Tview * ((alb * totalIrr) / PI);",
     "}",
     "",
-    "vec3 integrateSunClippedDir(vec2 p0, vec2 p1, mat3 camToWorld, vec3 targetSunDir, bool checkOcc) {",
-    "  vec3 sCam = normalize(transpose(camToWorld) * targetSunDir);",
+    "vec3 integrateSunClippedDir(vec2 p0, vec2 p1, mat3 camToWorld, vec3 targetSunDir, bool checkOcc, bool useRefr) {",
+    "  vec3 boxSunDir = useRefr ? apparentSunDir(targetSunDir) : targetSunDir;",
+    "  vec3 sCam = normalize(transpose(camToWorld) * boxSunDir);",
     "  if (sCam.z <= 0.05) return vec3(0.0);",
     "  vec2 sTan = sCam.xy / sCam.z;",
     "  float sec2 = 1.0 + dot(sTan, sTan);",
-    "  float x = uSinAlpha, x2 = x * x;",
-    "  float Av = (sCam.z * sCam.z + sCam.x * sCam.x) - x2;",
+    "  float xBox = min(0.95, uSinAlpha * (useRefr && uRefractParams.x > 0.0 ? 1.08 : 1.0));",
+    "  float x = uSinAlpha, x2 = x * x, xBox2 = xBox * xBox;",
+    "  float Av = (sCam.z * sCam.z + sCam.x * sCam.x) - xBox2;",
     "  if (Av <= 1e-7) return vec3(0.0);",
-    "  float b1 = -sCam.x * sCam.y, b0 = -x2 * sTan.y;",
-    "  float c2 = (sCam.z * sCam.z + sCam.y * sCam.y) - x2;",
-    "  float c1 = -2.0 * x2 * sTan.x, c0 = -x2 * sec2;",
+    "  float b1 = -sCam.x * sCam.y, b0 = -xBox2 * sTan.y;",
+    "  float c2 = (sCam.z * sCam.z + sCam.y * sCam.y) - xBox2;",
+    "  float c1 = -2.0 * xBox2 * sTan.x, c0 = -xBox2 * sec2;",
     "  float q2 = b1 * b1 - Av * c2;",
     "  float q1 = b1 * b0 - 0.5 * Av * c1;",
     "  float q0 = b0 * b0 - Av * c0;",
@@ -845,6 +935,7 @@
     "  if (omegaPix <= 0.0) return vec3(0.0);",
     "  float duSpan = bu - au;",
     "  vec3 acc = vec3(0.0);",
+    "  float critRad = uRefractParams.y * (PI / 180.0);",
     "  for (int i = 0; i < 6; i++) {",
     "    float u = au + duSpan * GL6_X[i];",
     "    float du = u - sTan.x;",
@@ -864,9 +955,21 @@
     "      float dv = v - sTan.y;",
     "      float r2 = 1.0 + u * u + v * v;",
     "      vec3 dirW = camToWorld * (vec3(u, v, 1.0) * inversesqrt(r2));",
-    "      if (checkOcc && asin(clamp(dirW.y, -1.0, 1.0)) <= horizonRidgeElev(uTerrainCode, atan(dirW.x, dirW.z))) continue;",
-    "      vec3 cr = vec3(dv * sCam.z, -du * sCam.z, du * sCam.y - dv * sCam.x);",
-    "      float sinPsi2 = dot(cr, cr) / r2;",
+    "      float elSub = asin(clamp(dirW.y, -1.0, 1.0));",
+    "      float azSub = atan(dirW.x, dirW.z);",
+    "      float occLim = (uHasDEM == 1) ? max(sampleObsHorizonRad(azSub), critRad) : max(horizonRidgeElev(uTerrainCode, azSub), critRad);",
+    "      if (checkOcc && elSub <= occLim) continue;",
+    "      float sinPsi2;",
+    "      if (useRefr && uRefractParams.x > 0.0) {",
+    "        vec3 dirTrue = applyInvRefraction(dirW);",
+    "        vec3 crW = cross(dirTrue, targetSunDir);",
+    "        sinPsi2 = dot(crW, crW);",
+    "        if (dot(dirTrue, targetSunDir) <= 0.0 || sinPsi2 >= x2) continue;",
+    "      } else {",
+    "        vec3 cr = vec3(dv * sCam.z, -du * sCam.z, du * sCam.y - dv * sCam.x);",
+    "        sinPsi2 = dot(cr, cr) / r2;",
+    "        if (sinPsi2 >= x2) continue;",
+    "      }",
     "      float mu = sqrt(max(0.0, 1.0 - min(1.0, sinPsi2 / x2)));",
     "      float jac = 1.0 / (r2 * sqrt(r2));",
     "      float w = wu * GL6_W[j] * jac * sqrt(max(0.0, 1.0 - sinPsi2));",
@@ -881,10 +984,18 @@
     "  float muV = viewDir.y;",
     "  float az = atan(viewDir.x, viewDir.z);",
     "  float elev = asin(clamp(muV, -1.0, 1.0));",
+    "  float superCritRad = uRefractParams.y * (PI / 180.0);",
     "",
     "  float demDistKm = 0.0; vec2 demGrid = vec2(0.0); float demZM = 0.0; uint demMeta = 0u;",
-    "  bool hitDEM = raymarchRealDEM(viewDir, demDistKm, demGrid, demZM, demMeta);",
-    "  bool hitRidge = (uHasDEM == 0) && (elev <= horizonRidgeElev(uTerrainCode, az));",
+    "  // En Venus 0 km (92 bar), rayos bajo el ángulo crítico de superrefracción (1,68°) se curvan de vuelta al basalto",
+    "  vec3 demRayDir = viewDir;",
+    "  if (superCritRad > 0.0 && elev < superCritRad) {",
+    "    float elBent = elev - superCritRad;",
+    "    float hz = max(1e-5, length(viewDir.xz));",
+    "    demRayDir = vec3(viewDir.x * (cos(elBent) / hz), sin(elBent), viewDir.z * (cos(elBent) / hz));",
+    "  }",
+    "  bool hitDEM = raymarchRealDEM(demRayDir, demDistKm, demGrid, demZM, demMeta);",
+    "  bool hitRidge = (uHasDEM == 0) && (elev <= max(horizonRidgeElev(uTerrainCode, az), superCritRad));",
     "",
     "  vec2 topHits;",
     "  bool hasTop = raySphereKm(uRadiusKm, h0, uTopKm, muV, topHits) && (topHits.y > 0.0);",
@@ -895,7 +1006,7 @@
     "    tEnd = min(tEnd, demDistKm);",
     "  } else {",
     "    vec2 gHits;",
-    "    if (raySphereKm(uRadiusKm, h0, uBaseKm, muV, gHits) && gHits.x > 1e-5 && gHits.x < tEnd) {",
+    "    if (raySphereKm(uRadiusKm, h0, uBaseKm, demRayDir.y, gHits) && gHits.x > 1e-5 && gHits.x < tEnd) {",
     "      tEnd = gHits.x;",
     "      hitGround = true;",
     "    } else if (hitRidge) {",
@@ -903,8 +1014,9 @@
     "    }",
     "  }",
     "",
-    "  float cosGamma = clamp(dot(viewDir, uSunDir), -1.0, 1.0);",
-    "  float psi = angularSep(viewDir, uSunDir);",
+    "  vec3 appSun = apparentSunDir(uSunDir);",
+    "  float cosGamma = clamp(dot(viewDir, appSun), -1.0, 1.0);",
+    "  float psi = angularSep(viewDir, appSun);",
     "  vec3 L1 = vec3(0.0);",
     "  vec3 Tview = vec3(1.0);",
     "",
@@ -912,39 +1024,77 @@
     "    int NSTEPS = (abs(muV) < 0.16 && !hitDEM) ? 28 : 20;",
     "    float totalLen = tEnd - tStart;",
     "    float pR = phaseRayleigh(cosGamma);",
-    "    for (int i = 0; i < 28; i++) {",
-    "      if (i >= NSTEPS) break;",
-    "      float s0 = float(i) / float(NSTEPS), s1 = float(i + 1) / float(NSTEPS);",
-    "      float t0 = tStart + totalLen * (0.35 * s0 + 0.65 * s0 * s0);",
-    "      float t1 = tStart + totalLen * (0.35 * s1 + 0.65 * s1 * s1);",
-    "      float dt = t1 - t0, tm = 0.5 * (t0 + t1);",
-    "      float hm = stableAltKm(tm, uRadiusKm, h0, muV);",
-    "      vec3 bExt, bScaR, bScaM, g1; vec2 g2a;",
-    "      sampleProfile(hm, bExt, bScaR, bScaM, g1, g2a);",
-    "      vec3 posP = vec3(tm * viewDir.x, uRadiusKm + h0 + tm * viewDir.y, tm * viewDir.z);",
-    "      float muSunLoc = dot(posP, uSunDir) / length(posP);",
-    "      vec3 tauSun = opticalDepthRay(hm, muSunLoc);",
-    "      bool rHit; float rTrans = 1.0; vec3 rRad;",
-    "      if (uHasRings == 1) evalSaturnRing(vec3(posP.x, posP.y - uRadiusKm, posP.z), uSunDir, rHit, rTrans, rRad);",
-    "      vec3 dTauSeg = bExt * dt;",
-    "      vec3 segT = exp(-dTauSeg);",
-    "      float g2 = g2a.x, alp = g2a.y;",
-    "      vec3 pM = vec3(",
-    "        alp * phaseHG(cosGamma, g1.r) + (1.0 - alp) * phaseHG(cosGamma, g2),",
-    "        alp * phaseHG(cosGamma, g1.g) + (1.0 - alp) * phaseHG(cosGamma, g2),",
-    "        alp * phaseHG(cosGamma, g1.b) + (1.0 - alp) * phaseHG(cosGamma, g2)",
-    "      );",
-    "      vec3 attSun = step(tauSun, vec3(80.0)) * exp(-min(tauSun, vec3(80.0))) * rTrans;",
-    "      vec3 jSca = (bScaR * pR + bScaM * pM) * uBandIrr * attSun;",
-    "      vec3 integ = mix((vec3(1.0) - segT) / max(bExt, vec3(1e-8)), vec3(dt) * (vec3(1.0) - 0.5 * dTauSeg), lessThan(dTauSeg, vec3(1e-4)));",
-    "      L1 += Tview * jSca * integ;",
-    "      Tview *= segT;",
+    "    if (uUseADL2 == 1) {",
+    "      float tView8[8] = float[8](1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);",
+    "      float l18[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);",
+    "      vec3 d1; vec3 d2; vec3 d3; vec3 d4; vec2 g2a0;",
+    "      sampleProfile(h0, d1, d2, d3, d4, g2a0);",
+    "      float g2 = g2a0.x, alp = g2a0.y;",
+    "      for (int i = 0; i < 28; i++) {",
+    "        if (i >= NSTEPS) break;",
+    "        float s0 = float(i) / float(NSTEPS), s1 = float(i + 1) / float(NSTEPS);",
+    "        float t0 = tStart + totalLen * (0.35 * s0 + 0.65 * s0 * s0);",
+    "        float t1 = tStart + totalLen * (0.35 * s1 + 0.65 * s1 * s1);",
+    "        float dt = t1 - t0, tm = 0.5 * (t0 + t1);",
+    "        float hm = stableAltKm(tm, uRadiusKm, h0, muV);",
+    "        float uP = sqrt(clamp((hm - uBaseKm) / max(1e-3, uAdlTopKm - uBaseKm), 0.0, 1.0)) * 35.0;",
+    "        int k0 = clamp(int(floor(uP)), 0, 34);",
+    "        float fP = uP - float(k0);",
+    "        vec3 posP = vec3(tm * viewDir.x, uRadiusKm + h0 + tm * viewDir.y, tm * viewDir.z);",
+    "        float muSunLoc = dot(posP, uSunDir) / length(posP);",
+    "        vec4 tsLo, tsHi;",
+    "        sampleADL2SunTrans8(hm, muSunLoc, tsLo, tsHi);",
+    "        bool rHit; float rTrans = 1.0; vec3 rRad;",
+    "        if (uHasRings == 1) evalSaturnRing(vec3(posP.x, posP.y - uRadiusKm, posP.z), uSunDir, rHit, rTrans, rRad);",
+    "        float ts8[8] = float[8](tsLo.x, tsLo.y, tsLo.z, tsLo.w, tsHi.x, tsHi.y, tsHi.z, tsHi.w);",
+    "        for (int b = 0; b < 8; b++) {",
+    "          vec4 op = mix(texelFetch(uAdlOptics8Tex, ivec2(k0, b), 0), texelFetch(uAdlOptics8Tex, ivec2(k0 + 1, b), 0), fP);",
+    "          float bExtB = op.x, bSrB = op.y, bSmB = op.z, g1B = op.w;",
+    "          float dTau = bExtB * dt;",
+    "          float segT = exp(-dTau);",
+    "          float pMB = alp * phaseHG(cosGamma, g1B) + (1.0 - alp) * phaseHG(cosGamma, g2);",
+    "          float integ = (dTau < 1e-4) ? (dt * (1.0 - 0.5 * dTau)) : ((1.0 - segT) / max(bExtB, 1e-8));",
+    "          l18[b] += tView8[b] * (bSrB * pR + bSmB * pMB) * (ts8[b] * rTrans) * integ;",
+    "          tView8[b] *= segT;",
+    "        }",
+    "      }",
+    "      L1 = project8BandsToRGB(l18, 1.0 / max(1e-4, uRAU * uRAU));",
+    "      Tview = clamp(project8BandsToRGB(tView8, 1.0 / 1361.0), 0.0, 1.0);",
+    "    } else {",
+    "      for (int i = 0; i < 28; i++) {",
+    "        if (i >= NSTEPS) break;",
+    "        float s0 = float(i) / float(NSTEPS), s1 = float(i + 1) / float(NSTEPS);",
+    "        float t0 = tStart + totalLen * (0.35 * s0 + 0.65 * s0 * s0);",
+    "        float t1 = tStart + totalLen * (0.35 * s1 + 0.65 * s1 * s1);",
+    "        float dt = t1 - t0, tm = 0.5 * (t0 + t1);",
+    "        float hm = stableAltKm(tm, uRadiusKm, h0, muV);",
+    "        vec3 bExt, bScaR, bScaM, g1; vec2 g2a;",
+    "        sampleProfile(hm, bExt, bScaR, bScaM, g1, g2a);",
+    "        vec3 posP = vec3(tm * viewDir.x, uRadiusKm + h0 + tm * viewDir.y, tm * viewDir.z);",
+    "        float muSunLoc = dot(posP, uSunDir) / length(posP);",
+    "        vec3 tauSun = opticalDepthRay(hm, muSunLoc);",
+    "        bool rHit; float rTrans = 1.0; vec3 rRad;",
+    "        if (uHasRings == 1) evalSaturnRing(vec3(posP.x, posP.y - uRadiusKm, posP.z), uSunDir, rHit, rTrans, rRad);",
+    "        vec3 dTauSeg = bExt * dt;",
+    "        vec3 segT = exp(-dTauSeg);",
+    "        float g2 = g2a.x, alp = g2a.y;",
+    "        vec3 pM = vec3(",
+    "          alp * phaseHG(cosGamma, g1.r) + (1.0 - alp) * phaseHG(cosGamma, g2),",
+    "          alp * phaseHG(cosGamma, g1.g) + (1.0 - alp) * phaseHG(cosGamma, g2),",
+    "          alp * phaseHG(cosGamma, g1.b) + (1.0 - alp) * phaseHG(cosGamma, g2)",
+    "        );",
+    "        vec3 attSun = step(tauSun, vec3(80.0)) * exp(-min(tauSun, vec3(80.0))) * rTrans;",
+    "        vec3 jSca = (bScaR * pR + bScaM * pM) * uBandIrr * attSun;",
+    "        vec3 integ = mix((vec3(1.0) - segT) / max(bExt, vec3(1e-8)), vec3(dt) * (vec3(1.0) - 0.5 * dTauSeg), lessThan(dTauSeg, vec3(1e-4)));",
+    "        L1 += Tview * jSca * integ;",
+    "        Tview *= segT;",
+    "      }",
     "    }",
     "  }",
     "",
     "  float dPhi = az - atan(uSunDir.x, uSunDir.z);",
     "  vec3 Lms = (uUseADL2 == 1) ? sampleADL2MsRGB(h0, muV, uSunDir.y, dPhi) : interpMu6Fallback(muV < 0.0, abs(muV));",
-    "  vec3 LdirDisk = integrateSunClippedDir(p0, p1, camToWorld, uSunDir, true);",
+    "  vec3 LdirDisk = integrateSunClippedDir(p0, p1, camToWorld, uSunDir, true, true);",
     "",
     "  if (hitGround && dot(LdirDisk, vec3(1.0)) <= 0.0) {",
     "    return hitDEM ? shadeRealDEMSurface(viewDir, demDistKm, demGrid, demZM, demMeta, Tview, L1, Lms)",
@@ -965,20 +1115,26 @@
     "  }",
     "",
     "  float alphaRad = asin(min(1.0, uSinAlpha));",
-    "  float sunRidge = horizonRidgeElev(uTerrainCode, atan(uSunDir.x, uSunDir.z));",
-    "  float sunCenterEl = asin(clamp(uSunDir.y, -1.0, 1.0));",
-    "  float sunVisFrac = clamp(0.5 + (sunCenterEl - sunRidge) / max(1e-5, 2.0 * alphaRad), 0.0, 1.0);",
-    "  float effSunMu = (sunVisFrac > 0.0) ? sin(max(sunCenterEl, max(0.0005, sunRidge + 0.25 * alphaRad))) : uSunDir.y;",
-    "  vec3 tauSunDir = opticalDepthRay(h0, effSunMu);",
+    "  float sunAz0 = atan(uSunDir.x, uSunDir.z);",
+    "  float sunRidge = (uHasDEM == 1) ? max(sampleObsHorizonRad(sunAz0), superCritRad) : max(horizonRidgeElev(uTerrainCode, sunAz0), superCritRad);",
+    "  float appSunCenterEl = asin(clamp(appSun.y, -1.0, 1.0));",
+    "  float sunVisFrac = clamp(0.5 + (appSunCenterEl - sunRidge) / max(1e-5, 2.0 * alphaRad), 0.0, 1.0);",
+    "  float effSunMu = (sunVisFrac > 0.0) ? sin(max(asin(clamp(uSunDir.y, -1.0, 1.0)), max(0.0005, sunRidge - refractOffsetRad(sunRidge) + 0.25 * alphaRad))) : uSunDir.y;",
     "",
     "  bool rSunHit; float rSunT = 1.0; vec3 rSunRad;",
     "  if (uHasRings == 1) evalSaturnRing(vec3(0.0, h0, 0.0), uSunDir, rSunHit, rSunT, rSunRad);",
-    "  vec3 tSunBase = step(tauSunDir, vec3(80.0)) * exp(-min(tauSunDir, vec3(80.0)));",
+    "  vec3 tSunBase;",
+    "  if (uUseADL2 == 1) {",
+    "    tSunBase = sampleADL2SunTransRGB(h0, effSunMu);",
+    "  } else {",
+    "    vec3 tauSunDir = opticalDepthRay(h0, effSunMu);",
+    "    tSunBase = step(tauSunDir, vec3(80.0)) * exp(-min(tauSunDir, vec3(80.0)));",
+    "  }",
     "  vec3 tSunHalo = tSunBase * rSunT * sunVisFrac;",
     "",
     "  if (!hitGround && uHasCorona == 1 && psi > alphaRad && psi < alphaRad * 18.0 && sunVisFrac > 0.05) {",
     "    float rho = psi / alphaRad;",
-    "    float streamer = 1.0 + 0.38 * cos(2.0 * atan(viewDir.x - uSunDir.x, viewDir.y - uSunDir.y));",
+    "    float streamer = 1.0 + 0.38 * cos(2.0 * atan(viewDir.x - appSun.x, viewDir.y - appSun.y));",
     "    float kCor = 2.2e-6 * pow(rho, -2.35) * streamer * uCentralRad.g * sunVisFrac;",
     "    // Luz zodiacal / corona F intensa en el Sistema Solar interior (< 1 au)",
     "    float fCor = (1.0 / max(0.08, uRAU * uRAU)) * 3.5e-7 * pow(rho, -1.65) * uCentralRad.g * sunVisFrac;",
@@ -1006,11 +1162,22 @@
     "  vec3 gLog2 = mix(vec3(uPanoGainParams.x), vec3(uPanoGainParams.y), gainNorm);",
     "  vec3 hdrExp = max(vec3(0.0), (baseLin + vec3(eps)) * exp2(gLog2) - vec3(eps));",
     "",
-    "  // Recomponer disco solar analítico conservando flujo y ocultación por horizonte",
-    "  vec3 Ldisk = integrateSunClippedDir(p0, p1, camToWorld, uPanoSunDir, true);",
-    "  vec3 tauSun = opticalDepthRay(uObsAltKm, max(0.002, uPanoSunDir.y));",
-    "  vec3 tSun = step(tauSun, vec3(80.0)) * exp(-min(tauSun, vec3(80.0)));",
-    "  vec3 diskExp = Ldisk * tSun * 0.0028 * exp2(uPanoGainParams.w);",
+    "  // Recomponer disco solar analítico conservando flujo, ocultación por horizonte y anillos de Saturno (rSunT)",
+    "  vec3 Ldisk = integrateSunClippedDir(p0, p1, camToWorld, uPanoSunDir, true, false);",
+    "  vec3 tSun;",
+    "  if (uUseADL2 == 1) {",
+    "    tSun = sampleADL2SunTransRGB(uObsAltKm, max(0.002, uPanoSunDir.y));",
+    "  } else {",
+    "    vec3 tauSun = opticalDepthRay(uObsAltKm, max(0.002, uPanoSunDir.y));",
+    "    tSun = step(tauSun, vec3(80.0)) * exp(-min(tauSun, vec3(80.0)));",
+    "  }",
+    "  float rPanoT = 1.0;",
+    "  if (uHasRings == 1) {",
+    "    bool rhP; float rtP; vec3 rrP;",
+    "    evalSaturnRing(vec3(0.0, uObsAltKm, 0.0), viewDir, rhP, rtP, rrP);",
+    "    if (rhP) rPanoT = rtP;",
+    "  }",
+    "  vec3 diskExp = Ldisk * tSun * rPanoT * 0.0028 * exp2(uPanoGainParams.w);",
     "  return (hdrExp + diskExp) * exp2(uExposureEV);",
     "}",
     "",
@@ -1154,7 +1321,7 @@
     var gpuADL2 = {};
     var gpuDEM = {};
     var gpuPano = {};
-    var dummyTex3D = null, dummyTexU16 = null, dummyTexU8 = null, dummyTexRG16 = null, dummyTex2D = null, dummyTexR32F = null;
+    var dummyTex3D = null, dummyTexU16 = null, dummyTexU8 = null, dummyTexRG16 = null, dummyTex2D = null, dummyTexR32F = null, dummyTexRGBA32F = null;
 
     if (canUseGL) {
       try {
@@ -1178,7 +1345,8 @@
             "uObsDiffuseIrr", "uBaseTotalIrr", "uExposureGain", "uExposureEV", "uAmbientLux",
             "uEnableMesopic", "uHasLayers", "uHasStars", "uHasCorona", "uHasRings",
             "uRingLatRad", "uTerrainCode",
-            "uUseADL2", "uAdlSkyTex", "uAdlGndTex", "uAdlScaleMs", "uAdlDims", "uAdlNvGnd", "uAdlTopKm",
+            "uUseADL2", "uAdlSkyTex", "uAdlGndTex", "uAdlTSunTex", "uAdlOptics8Tex", "uAdlM8XYZ[0]",
+            "uAdlScaleMs", "uAdlDims", "uAdlNvGnd", "uAdlTopKm", "uRefractParams",
             "uHasDEM", "uDemTex", "uMetaTex", "uHorBoundsTex", "uAlbedoTex", "uHasAlbedoTex", "uObsHorizTex",
             "uDemParams0", "uDemParams1",
             "uPanoBaseTex", "uPanoGainTex", "uPanoGainParams", "uPanoSunDir",
@@ -1225,6 +1393,12 @@
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([-1.5]));
+
+          dummyTexRGBA32F = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, dummyTexRGBA32F);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array([1.0, 1.0, 1.0, 1.0]));
         }
       } catch (err2) {
         gl = null;
@@ -1235,14 +1409,25 @@
     var ctx2d = (mode === "canvas2d") ? canvas.getContext("2d") : null;
     var lastPack0 = null, lastPack1 = null, lastView = null;
 
+    function buildADL2M8Flat(adl) {
+      var m8 = new Float32Array(24);
+      for (var b = 0; b < 8; b++) {
+        m8[b * 3]     = adl.m8ToXYZ[b];
+        m8[b * 3 + 1] = adl.m8ToXYZ[8 + b];
+        m8[b * 3 + 2] = adl.m8ToXYZ[16 + b];
+      }
+      return m8;
+    }
+
     function registerADL2Profile(profileId, adl) {
       if (!adl || gpuADL2[profileId]) return;
       if (adl.isVacuum) {
-        gpuADL2[profileId] = { isVacuum: true, adl: adl };
+        gpuADL2[profileId] = { isVacuum: true, adl: adl, m8Flat: buildADL2M8Flat(adl) };
         return;
       }
+      var m8Flat = buildADL2M8Flat(adl);
       if (!gl) {
-        gpuADL2[profileId] = { isVacuum: false, skyTex: null, gndTex: null, adl: adl };
+        gpuADL2[profileId] = { isVacuum: false, skyTex: null, gndTex: null, tSunTex: null, optics8Tex: null, m8Flat: m8Flat, adl: adl };
         return;
       }
       var max3D = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) || 256;
@@ -1268,12 +1453,50 @@
       gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
       gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB9_E5, adl.nvGnd, adl.nphi, adl.nh * adl.ns, 0, gl.RGB, gl.UNSIGNED_INT_5_9_9_9_REV, adl.packedGnd);
 
+      // Empaquetar tSun8 (nh × ns × 8) en textura 2D RGBA32F (ns*2 × nh) y bExt8/bSr8/bSm8/g18 en (36 × 8) RGBA32F
+      var tsData = new Float32Array(adl.nh * adl.ns * 8);
+      for (var ih = 0; ih < adl.nh; ih++) {
+        for (var is = 0; is < adl.ns; is++) {
+          var srcOff = (ih * adl.ns + is) * 8;
+          var dstOff = (ih * (adl.ns * 2) + is * 2) * 4;
+          for (var c8 = 0; c8 < 8; c8++) tsData[dstOff + c8] = adl.tSun8[srcOff + c8];
+        }
+      }
+      var tSunTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tSunTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, adl.ns * 2, adl.nh, 0, gl.RGBA, gl.FLOAT, tsData);
+
+      var opData = new Float32Array(36 * 8 * 4);
+      for (var bIdx = 0; bIdx < 8; bIdx++) {
+        for (var kIdx = 0; kIdx < 36; kIdx++) {
+          var sIdx = kIdx * 8 + bIdx;
+          var dIdx = (bIdx * 36 + kIdx) * 4;
+          opData[dIdx]     = adl.bExt8[sIdx];
+          opData[dIdx + 1] = adl.bSr8[sIdx];
+          opData[dIdx + 2] = adl.bSm8[sIdx];
+          opData[dIdx + 3] = adl.g18[sIdx];
+        }
+      }
+      var optics8Tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, optics8Tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 36, 8, 0, gl.RGBA, gl.FLOAT, opData);
+
       if (gl.getError() !== gl.NO_ERROR) {
         gl.deleteTexture(skyTex);
         gl.deleteTexture(gndTex);
+        gl.deleteTexture(tSunTex);
+        gl.deleteTexture(optics8Tex);
         return;
       }
-      gpuADL2[profileId] = { isVacuum: false, skyTex: skyTex, gndTex: gndTex, adl: adl };
+      gpuADL2[profileId] = { isVacuum: false, skyTex: skyTex, gndTex: gndTex, tSunTex: tSunTex, optics8Tex: optics8Tex, m8Flat: m8Flat, adl: adl };
     }
 
     function registerDEMPackage(demId, dem) {
@@ -1366,7 +1589,7 @@
 
       gl.uniform1i(locs.uRenderMode, isPano ? 1 : 0);
 
-      // Units 0, 1: ADL2 Sky & Ground 3D LUTs
+      // Units 0, 1, 9, 10: ADL2 Sky & Ground 3D LUTs + 8-band tSun8 & Optics8 RGBA32F
       var useAdl = (adlRec && !adlRec.isVacuum) ? 1 : 0;
       gl.uniform1i(locs.uUseADL2, useAdl);
       gl.activeTexture(gl.TEXTURE0);
@@ -1375,13 +1598,21 @@
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_3D, useAdl ? adlRec.gndTex : dummyTex3D);
       gl.uniform1i(locs.uAdlGndTex, 1);
+      gl.activeTexture(gl.TEXTURE9);
+      gl.bindTexture(gl.TEXTURE_2D, (useAdl && adlRec.tSunTex) ? adlRec.tSunTex : dummyTexRGBA32F);
+      gl.uniform1i(locs.uAdlTSunTex, 9);
+      gl.activeTexture(gl.TEXTURE10);
+      gl.bindTexture(gl.TEXTURE_2D, (useAdl && adlRec.optics8Tex) ? adlRec.optics8Tex : dummyTexRGBA32F);
+      gl.uniform1i(locs.uAdlOptics8Tex, 10);
       if (useAdl) {
         var a = adlRec.adl;
         gl.uniform1f(locs.uAdlScaleMs, a.scaleMs);
         gl.uniform4i(locs.uAdlDims, a.nh, a.ns, a.nphi, a.nvSky);
         gl.uniform1i(locs.uAdlNvGnd, a.nvGnd);
         gl.uniform1f(locs.uAdlTopKm, a.topKm);
+        gl.uniform3fv(locs["uAdlM8XYZ[0]"], adlRec.m8Flat);
       }
+      gl.uniform2f(locs.uRefractParams, W.refractHorizonDeg || 0.0, W.superRefractCritDeg || 0.0);
 
       // Units 2..6: DEM R16UI, Meta R8UI, HorBounds RG16UI, Albedo RGBA8, ObsHoriz R32F
       var hasDem = (demRec && demRec.demTex && !state.disableDEM) ? 1 : 0;
@@ -1484,9 +1715,16 @@
       }
 
       var world = Astro.getWorld(state.worldId);
-      var pack0 = buildRenderPack(world, state);
+      var stPid = world.station && world.station.profileId;
+      var adlRec0 = stPid ? gpuADL2[stPid] : null;
+      var renderState0 = state;
+      if (adlRec0 && adlRec0.adl) {
+        renderState0 = Object.assign({}, state, { adlProfile: adlRec0.adl });
+      }
+      var pack0 = buildRenderPack(world, renderState0);
       var pack1 = null;
       if (state.splitEarth) {
+        var earthRec = gpuADL2.earth;
         pack1 = buildRenderPack(Astro.getWorld("earth"), {
           rAU: 1.0,
           sunElevDeg: state.sunElevDeg,
@@ -1494,7 +1732,8 @@
           exposureMode: state.exposureMode,
           exposureEV: state.exposureEV,
           toneMode: state.toneMode,
-          showProvenance: state.showProvenance
+          showProvenance: state.showProvenance,
+          adlProfile: earthRec ? earthRec.adl : null
         });
       }
 
@@ -1595,8 +1834,11 @@
 
     function projectWorldToScreen(worldDir) {
       if (!lastView) return null;
+      var effDir = (lastPack0 && lastView.viewMode !== "pano360" && Astro.apparentSunDirection)
+        ? Astro.apparentSunDirection(lastPack0.world, worldDir)
+        : worldDir;
       var basis = camBasisJS(lastView.camPitchRad, lastView.camYawRad);
-      var c = worldToCamJS(basis, worldDir);
+      var c = worldToCamJS(basis, effDir);
       if (c[2] <= 0.05) return null;
       var aspect = lastView.w / Math.max(1, lastView.h);
       var tanHalfY = Math.tan(0.5 * lastView.fovYRad);
@@ -1715,15 +1957,20 @@
 
       var basis = camBasisJS(lastView.camPitchRad, lastView.camYawRad);
       var dir = camToWorldNormJS(basis, uc, vc, 1.0);
-      var sCam = worldToCamJS(basis, activePack.sunDir);
-      var psi = Astro.angularSeparation(dir, activePack.sunDir);
+      var appSunProbe = (!panoRec && Astro.apparentSunDirection)
+        ? Astro.apparentSunDirection(activePack.world, activePack.sunDir)
+        : activePack.sunDir;
+      var sCam = worldToCamJS(basis, appSunProbe);
+      var psi = Astro.angularSeparation(dir, appSunProbe);
 
       var stMeta = activePack.world.station || {};
       var demRec = stMeta.demId ? gpuDEM[stMeta.demId] : null;
       var azRad = Math.atan2(dir[0], dir[2]);
-      var ridge = (demRec && ADLLoader)
+      var critProbeRad = ((activePack.world.superRefractCritDeg || 0.0) * Math.PI) / 180.0;
+      var ridgeBase = (demRec && ADLLoader)
         ? ADLLoader.sampleObserverHorizonRad(demRec.dem, azRad)
         : Atmosphere.horizonRidgeElevRad(activePack.world, azRad);
+      var ridge = Math.max(ridgeBase, critProbeRad);
       var seg = Atmosphere.atmosphereSegmentKm(activePack.world, activePack.obsAltKm, dir[1]);
       var elevRad = Math.asin(Math.max(-1.0, Math.min(1.0, dir[1])));
 
@@ -1872,23 +2119,32 @@
 
     var sunDir = pack.sunDir;
     var sunElRad = Math.asin(Math.max(-1.0, Math.min(1.0, sunDir[1])));
+    var appSunLoupe = Astro.apparentSunDirection ? Astro.apparentSunDirection(world, sunDir) : sunDir;
+    var appCenterElRad = Math.asin(Math.max(-1.0, Math.min(1.0, appSunLoupe[1])));
+    var critLoupeRad = ((world.superRefractCritDeg || 0.0) * Math.PI) / 180.0;
     var sunAzCenter = Math.atan2(sunDir[0], sunDir[2]);
     var horizonAtAz = function (az) {
       if (typeof customHorizonRad === "function") return customHorizonRad(az);
       if (typeof customHorizonRad === "number") return customHorizonRad;
       return Atmosphere.horizonRidgeElevRad(world, az);
     };
-    var sunRidgeCenter = horizonAtAz(sunAzCenter);
-    var tauSun = sunElRad > sunRidgeCenter - pack.geom.alphaRad
-      ? Atmosphere.opticalDepthAlongRay(world, pack.obsAltKm, sunDir[1], 14)
-      : [1e6, 1e6, 1e6];
+    var sunRidgeCenter = Math.max(horizonAtAz(sunAzCenter), critLoupeRad);
     var ringSun = world.hasRings ? Atmosphere.evaluateSaturnRingRay(world, [0, pack.obsAltKm, 0], sunDir, sunDir, [1, 1, 1]) : null;
     var rTrans = (ringSun && ringSun.hit) ? ringSun.transmittance : 1.0;
-    var tSun = [
-      (tauSun[0] > 80.0 ? 0.0 : Math.exp(-tauSun[0])) * rTrans,
-      (tauSun[1] > 80.0 ? 0.0 : Math.exp(-tauSun[1])) * rTrans,
-      (tauSun[2] > 80.0 ? 0.0 : Math.exp(-tauSun[2])) * rTrans
-    ];
+    var tSun;
+    if (appCenterElRad <= sunRidgeCenter - pack.geom.alphaRad) {
+      tSun = [0.0, 0.0, 0.0];
+    } else if (pack.adlProfile && !pack.adlProfile.isVacuum && ADLLoader) {
+      var baseT8 = ADLLoader.sampleADL2SunTransRGB(pack.adlProfile, pack.obsAltKm, Math.max(0.0005, sunDir[1]));
+      tSun = [baseT8[0] * rTrans, baseT8[1] * rTrans, baseT8[2] * rTrans];
+    } else {
+      var tauSun = Atmosphere.opticalDepthAlongRay(world, pack.obsAltKm, Math.max(0.0005, sunDir[1]), 14);
+      tSun = [
+        (tauSun[0] > 80.0 ? 0.0 : Math.exp(-tauSun[0])) * rTrans,
+        (tauSun[1] > 80.0 ? 0.0 : Math.exp(-tauSun[1])) * rTrans,
+        (tauSun[2] > 80.0 ? 0.0 : Math.exp(-tauSun[2])) * rTrans
+      ];
+    }
 
     // Vector tangente estrictamente ortogonal a sunDir para muestrear cielo fuera de la fotosfera en cualquier azimut!
     var offAng = Math.max(0.015, pack.geom.alphaRad * 2.2);
@@ -1913,20 +2169,22 @@
 
     for (var py = 0; py < H; py++) {
       var vc = (cy - (py + 0.5)) * stepTan;
-      var pixelElev = sunElRad + Math.atan(vc);
+      var pixelElev = appCenterElRad + Math.atan(vc);
+      var pixelGeomElev = pixelElev - (Astro.refractionOffsetRad ? Astro.refractionOffsetRad(world, pixelElev) : 0.0);
+      var vcGeom = Math.tan(pixelGeomElev - sunElRad);
       for (var px = 0; px < W; px++) {
         var uc = ((px + 0.5) - cx) * stepTan;
-        var psi = Math.atan(Math.hypot(uc, vc));
-        var occluded = pixelElev <= colHoriz[px];
+        var psi = Math.atan(Math.hypot(uc, vcGeom));
+        var occluded = pixelElev <= Math.max(colHoriz[px], critLoupeRad);
         var rad = occluded ? [0.0, 0.0, 0.0] : [bgSkyRad[0], bgSkyRad[1], bgSkyRad[2]];
 
-        if (!occluded && sunElRad > -pack.geom.alphaRad * 2.0) {
+        if (!occluded && appCenterElRad > -pack.geom.alphaRad * 2.0) {
           if (rDiskPx >= 2.2) {
             if (psi < pack.geom.alphaRad) {
               var rho = Math.sin(psi) / pack.geom.sinAlpha;
               var mu = Math.sqrt(Math.max(0.0, 1.0 - rho * rho));
               var sx = uc / Math.tan(pack.geom.alphaRad);
-              var sy = vc / Math.tan(pack.geom.alphaRad);
+              var sy = vcGeom / Math.tan(pack.geom.alphaRad);
               var gran = 0.955 + 0.075 * cellularGranulation(sx * 18.0 + tAnim, sy * 18.0 - 0.6 * tAnim);
               var sp1 = Math.hypot(sx - 0.28, sy - 0.14);
               var sp2 = Math.hypot(sx + 0.36, sy + 0.21);
@@ -1940,7 +2198,7 @@
           } else {
             var subRad = Astro.integrateSolarPixelTangentRGB(
               uc - 0.5 * stepTan, uc + 0.5 * stepTan,
-              vc - 0.5 * stepTan, vc + 0.5 * stepTan,
+              vcGeom - 0.5 * stepTan, vcGeom + 0.5 * stepTan,
               0.0, 0.0, pack.geom, true
             );
             rad[0] += subRad[0] * tSun[0];

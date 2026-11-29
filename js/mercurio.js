@@ -4,6 +4,7 @@
 
   var Astro = window.Astro;
   var $ = function (id) { return document.getElementById(id); };
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var tDays = -9.5;
   var lonW = 90.85;
@@ -316,11 +317,31 @@
   }
 
   $("btnPlay").addEventListener("click", function () {
+    if (reduceMotion) {
+      // Con movimiento reducido activo, avanzar discretamente por los hitos estacionarios (−4,06 d → 0 d → +4,06 d → +10 d)
+      var stops = [-4.06, 0.0, 4.06, 10.0, -9.5];
+      var nextT = stops[0];
+      for (var s = 0; s < stops.length; s++) {
+        if (stops[s] > tDays + 0.25) { nextT = stops[s]; break; }
+      }
+      tDays = nextT;
+      $("slTime").value = tDays.toFixed(2);
+      renderAll();
+      return;
+    }
     if (!playing && tDays >= 21.8) tDays = -10.0;
     playing = !playing;
     lastMs = 0;
     $("btnPlay").textContent = playing ? "⏸ Pausar" : "▶ Animar paso por el perihelio";
     if (playing) requestAnimationFrame(loop);
+  });
+
+  window.addEventListener("keydown", function (e) {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON" || e.target.tagName === "TEXTAREA")) return;
+    if (e.key === " ") {
+      e.preventDefault();
+      $("btnPlay").click();
+    }
   });
 
   $("btnReset").addEventListener("click", function () {

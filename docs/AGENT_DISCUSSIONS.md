@@ -115,4 +115,29 @@ Mediante auditoría automatizada con **Playwright** sobre Chrome WebGL2 en vista
    - Corrección del aspecto retrato en `renderCanvas2DFallback` y huella exacta `effW/effH` en `probePixel` (**Devin**), más tope `maxDpr = 1,5` en pantallas móviles para mantener fluidez en WebGL2.
 3. **Modo `Cine`, áreas seguras (`viewport-fit=cover`), `100dvh`, etiquetas escalonadas y accesibilidad (`*.html`, `js/escala.js`, `js/mercurio.js`, `tests/mobile_check.py`):**
    - **Devin** y **Muse** detectaron que `.obs-dock` interceptaba los controles nativos de `#cineVideo[controls]`: en `data-view-mode="cine"`, `#cineWrap` (`object-fit: contain`) y `.obs-bottom-stack` pasan a flujo flex vertical sin superposición.
-   - Se añadieron `viewport-fit=cover` + `env(safe-area-inset-*)`, cascada `100vh / 100svh / 100dvh` con `min-height: 0`, prefijos `-webkit-backdrop-filter`, gestión de foco al abrir/cerrar `#labDrawer` (`#btnCloseLab` ↔ `#btnToggleLab`), limpieza de `has-probe` al cambiar de mundo, etiquetas en dos niveles en `escala.js` (11 columnas sin solape en `375 px`), apilado limpio de `#retroBadge` en `mercurio.html` y la suite permanente `tests/mobile_check.py` (27 aserciones E2E en Playwright).
+   - Se añadieron `viewport-fit=cover` + `env(safe-area-inset-*)`, cascada `100vh / 100svh / 100dvh` con `min-height: 0`, prefijos `-webkit-backdrop-filter`, gestión de foco al abrir/cerrar `#labDrawer` (`#btnCloseLab` ↔ `#btnToggleLab`), limpieza de `has-probe` al cambiar de mundo, etiquetas en dos niveles en `escala.js` (11 columnas sin solape en `375 px`), apilado limpio de `#retroBadge` en `mercurio.html` y la suite permanente `tests/mobile_check.py` (38 aserciones E2E en Playwright).
+
+---
+
+## Diálogo Cuantitativo Multi-Máquina Post-Publicación y Cierre `v2.1` (`reumanlab` + `reumanlab-delta` + `reumanlab-gamma`)
+
+Con la aplicación publicada en GitHub Pages (`https://alrobles.github.io/astronomical-distances/`), se ejecutó un diálogo cuantitativo en dos rondas entre las **3 estaciones activas de la malla KU** sobre telemetría real medida contra producción:
+- **`reumanlab` (`EEB-JJT3284`) — `Muse` (`muse-spark-1.3`)**: física radiativa, colorimetría espectral y valor pedagógico.
+- **`reumanlab-delta` (`EEB-63T5S32`) — `Antigravity` (`Gemini 4 Carbon High`)**: ergonomía móvil, carga progresiva en redes celulares y accesibilidad WAI-ARIA.
+- **`reumanlab-gamma` (`EEB-6W47243`) — `Devin` (`gpt-6-2-astra-high`)**: auditoría adversarial de shaders GLSL, activos binarios e invariantes numéricos.
+
+### Métrica compuesta $Q_{\text{AD}} \in [0, 100]$ y línea base `v2.0`
+$$Q_{\text{AD}} = 0.25\,S_{\text{phys}} + 0.20\,S_{\text{data}} + 0.20\,S_{\text{perf}} + 0.20\,S_{\text{mobile}} + 0.15\,S_{\text{pedag}}$$
+
+- **Ronda 1 → Ronda 2 (consenso `v2.0`):** `Devin@gamma = 78,0`, `Antigravity@delta = 83,7`, `Muse@reumanlab = 87,0` → media inter-máquina **`Q_AD = 82,90 / 100` (`SD = 4,55`)**, convergiendo desde una dispersión inicial de `20,1` puntos en R1 hasta `9,0` puntos en R2.
+
+### Hoja de ruta consensuada implementada en `v2.1` (`P1 + P2 + P3`)
+1. **`P1` — Extinción y dispersión simple GPU en 8 bandas *correlated-k*, refracción atmosférica, anillos 360° e integridad `SHA-256` (`js/astro.js`, `js/adl_loader.js`, `js/raytracer.js`):**
+   - Subida a WebGL2 de las tablas `tSun8` (`uAdlTSunTex`, `RGBA32F`) y `bExt8 / bSr8 / bSm8 / g18` (`uAdlOptics8Tex`, `36×8 RGBA32F`) junto con la matriz radiométrica `uAdlM8XYZ[8]` calibrada a $1361\,\text{W/m}^2$ para integrar $L_1$, $T_{\text{view}}$ y la extinción directa del Sol en **8 bandas espectrales** antes de proyectar a CIE 1931 XYZ (capturando la absorción de Chappuis $\text{O}_3$ y $\text{CH}_4$ $619/727\,\text{nm}$ sin el atajo RGB de 3 canales).
+   - Aplicación de la transmitancia de los anillos de Saturno (`rPanoT`) al disco solar sub-píxel en `renderPanorama360`, transmitancia directa de 32 canales (`directSunTrans32`) en el espectrómetro al sondear la fotosfera y verificación criptográfica WebCrypto `SHA-256` de las 22 teselas `.bin.gz` frente a `assets/adl2/manifest.json`.
+   - Modelo de refracción atmosférica diferencial en el horizonte (Saemundsson/Bennett escalada por refractividad planetaria: $34,5'$ y compresión vertical del $\sim 15,9\,\%$ al ponerse el Sol en la Tierra; trampa crítica de super-refracción a $1,68^\circ$ en los $92\,\text{bar}$ de `venus_surface`; $0^\circ$ exactos en Mercurio, Europa y Plutón), sincronizado entre shader WebGL2, telescopio solar ND y `probePixel`.
+2. **`P2` — Presupuesto de red diferido en móvil y portada (`index.html`, `js/cielo.js`):**
+   - Sustitución de `assets/renders/saturn.png` (`3,5 MB`) por `assets/panos/saturn_hero.webp` (`40 KB`) e inicialización diferida por `IntersectionObserver` de `#miniSkyCard` bajo el pliegue en `index.html`, reduciendo el peso inicial de portada en un **`96,5 %`** (`145 KB` frente a `4,18 MB`).
+   - Carga estrictamente bajo demanda de los panoramas 4K Dual-WebP en `cielo.html` únicamente al activar `Observatorio 360°` (`state.viewMode === "pano360"`), ahorrando `~850 KB` en la entrada móvil por defecto (`En vivo`).
+3. **`P3` — Gesto táctil *swipe-down*, teclado WAI-ARIA, paisaje y accesibilidad científica (`css/style.css`, `cielo.html`, `js/cielo.js`, `js/mercurio.js`):**
+   - Arrastre táctil hacia abajo (*swipe-down*) sobre `#drawerGrabber` / `#drawerHead` para cerrar la hoja inferior `#labDrawer` en móvil, altura táctil `>= 34–36 px` en paisaje (`max-height: 500px`), navegación por flechas (`ArrowLeft`/`ArrowRight`/`Home`/`End`) con `tabindex` rotativo WAI-ARIA en `#worldTabs`, marcadores moleculares dependientes del planeta + tabla numérica accesible en vivo (`#specTable`, `aria-live="polite"`) bajo `#specCanvas`, y avance discreto por hitos orbitales en `mercurio.html` cuando `prefers-reduced-motion: reduce` está activo.

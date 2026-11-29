@@ -57,6 +57,10 @@ def assert_check(condition: bool, label: str, failures: list[str]) -> None:
 def attach_diagnostics(page: Page, tag: str, page_errors: list[str], bad_responses: list[str]) -> None:
     page.on("pageerror", lambda err: page_errors.append(f"{tag}: {err}"))
     page.on(
+        "console",
+        lambda msg: page_errors.append(f"{tag} CSP: {msg.text}") if "Content Security Policy" in msg.text else None,
+    )
+    page.on(
         "response",
         lambda res: bad_responses.append(f"{tag}: {res.status} {res.url}") if res.status >= 400 else None,
     )
@@ -291,7 +295,12 @@ def verify_cielo_bottom_sheet_and_landscape(
         """() => {
         const topF = document.querySelector('.obs-top-float').getBoundingClientRect();
         const dock = document.querySelector('.obs-dock').getBoundingClientRect();
-        return { freePct: (Math.max(0, dock.top - topF.bottom) / window.innerHeight) * 100 };
+        let smallBtn = 0;
+        for (const el of document.querySelectorAll('.obs-top-float button, .obs-dock button')) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && r.height < 34) smallBtn++;
+        }
+        return { freePct: (Math.max(0, dock.top - topF.bottom) / window.innerHeight) * 100, smallBtn };
         }"""
     )
     assert_check(
@@ -299,7 +308,161 @@ def verify_cielo_bottom_sheet_and_landscape(
         f"cielo_landscape: unobstructed sky >= 45% in 844x390 landscape ({land['freePct']:.1f}%)",
         failures,
     )
+    assert_check(
+        land["smallBtn"] == 0,
+        f"cielo_landscape: all visible top/dock buttons >= 34px tall (small={land['smallBtn']})",
+        failures,
+    )
     ctx_l.close()
+
+
+def verify_deferred_network_budget(
+    browser: Browser, base_url: str, failures: list[str], errs: list[str], bad_res: list[str]
+) -> None:
+    # 1) index.html initial mobile load (< 900 KB, zero saturn.png, #miniSkyCard deferred until scrolled)
+    ctx_i = browser.new_context(viewport={"width": 375, "height": 667}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    page_i = ctx_i.new_page()
+    attach_diagnostics(page_i, "index_budget", errs, bad_res)
+    idx_urls: list[str] = []
+    idx_bytes = [0]
+
+    def _on_idx_resp(res: Any) -> None:
+        idx_urls.append(res.url)
+        try:
+            idx_bytes[0] += len(res.body())
+        except Exception as exc:  # noqa: BLE001
+            idx_urls.append(f"err:{exc}")
+
+    page_i.on("response", _on_idx_resp)
+    page_i.goto(f"{base_url}/index.html", wait_until="networkidle")
+    page_i.wait_for_timeout(300)
+    kb_init = idx_bytes[0] / 1024.0
+    has_png = any("saturn.png" in u for u in idx_urls)
+    has_earth_before = any("earth_adl2.bin.gz" in u for u in idx_urls)
+    assert_check(
+        kb_init < 900.0 and not has_png,
+        f"index_budget: initial payload {kb_init:.1f} KB < 900 KB & zero saturn.png",
+        failures,
+    )
+    assert_check(
+        not has_earth_before,
+        "index_budget: below-fold #miniSkyCard defers earth_adl2.bin.gz until scrolled",
+        failures,
+    )
+    has_earth_after = False
+    try:
+        with page_i.expect_response(lambda r: "earth_adl2.bin.gz" in r.url, timeout=5000):
+            page_i.evaluate("() => document.getElementById('miniSkyCard').scrollIntoView({ behavior: 'instant' })")
+        has_earth_after = True
+    except Exception as exc:  # noqa: BLE001
+        idx_urls.append(f"timeout:{exc}")
+    assert_check(has_earth_after, "index_budget: scrolling to #miniSkyCard loads earth_adl2.bin.gz on demand", failures)
+    ctx_i.close()
+
+    # 2) cielo.html#mars in 'live' mode skips 4K Dual-WebP panos until #modePano is activated
+    ctx_c = browser.new_context(viewport={"width": 375, "height": 667}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    page_c = ctx_c.new_page()
+    attach_diagnostics(page_c, "cielo_budget", errs, bad_res)
+    cielo_urls: list[str] = []
+    page_c.on("response", lambda r: cielo_urls.append(r.url))
+    page_c.goto(f"{base_url}/cielo.html#mars", wait_until="networkidle")
+    page_c.wait_for_timeout(350)
+    pano_in_live = any("_pano_sdr.webp" in u or "_pano_gain.webp" in u for u in cielo_urls)
+    assert_check(not pano_in_live, "cielo_budget: live mode requests 0 Dual-WebP 4K panoramas", failures)
+    page_c.click("#modePano")
+    page_c.wait_for_timeout(500)
+    pano_on_demand = any("mars_pano_sdr.webp" in u for u in cielo_urls) and any("mars_pano_gain.webp" in u for u in cielo_urls)
+    assert_check(pano_on_demand, "cielo_budget: clicking #modePano loads mars Dual-WebP HDR on demand", failures)
+    ctx_c.close()
+
+
+def verify_v21_ux_and_a11y(
+    browser: Browser, base_url: str, failures: list[str], errs: list[str], bad_res: list[str]
+) -> None:
+    ctx, page = open_mobile_page(browser, f"{base_url}/cielo.html#mars", 390, 844, "cielo_v21_a11y", errs, bad_res)
+    # Roving tabindex + ArrowRight on #worldTabs
+    tab_before = page.evaluate(
+        """() => {
+        const cur = document.querySelector('#worldTabs .wtab.on');
+        cur.focus();
+        return { wid: cur.dataset.wid, tabIdx: cur.tabIndex };
+        }"""
+    )
+    page.keyboard.press("ArrowRight")
+    page.wait_for_timeout(150)
+    tab_after = page.evaluate(
+        """() => {
+        const cur = document.querySelector('#worldTabs .wtab.on');
+        return { wid: cur.dataset.wid, tabIdx: cur.tabIndex, focusedWid: document.activeElement && document.activeElement.dataset.wid };
+        }"""
+    )
+    assert_check(
+        tab_before["tabIdx"] == 0 and tab_after["wid"] != tab_before["wid"] and tab_after["focusedWid"] == tab_after["wid"],
+        f"cielo_v21_a11y: ArrowRight advances roving tablist ({tab_before['wid']} -> {tab_after['wid']})",
+        failures,
+    )
+
+    # Open #labDrawer -> check #specTable numeric value -> touch swipe-down on #drawerGrabber closes sheet
+    page.click("#btnToggleLab")
+    try:
+        page.wait_for_function(
+            "() => { const el = document.getElementById('spV550'); return el && el.textContent.trim() !== '—'; }",
+            timeout=5000,
+        )
+    except Exception as exc:  # noqa: BLE001
+        errs.append(f"specTable wait: {exc}")
+    spec_val = page.evaluate("() => (document.getElementById('spV550') && document.getElementById('spV550').textContent.trim()) || ''")
+    assert_check(
+        len(spec_val) > 0 and spec_val != "—" and any(ch.isdigit() for ch in spec_val),
+        f"cielo_v21_a11y: live #specTable populates numeric 550nm reading ({spec_val})",
+        failures,
+    )
+
+    swiped_closed = page.evaluate(
+        """() => {
+        const g = document.getElementById('drawerGrabber');
+        const r = g.getBoundingClientRect();
+        const cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
+        const fire = (type, y) => g.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, pointerId: 11, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: y
+        }));
+        fire('pointerdown', cy);
+        fire('pointermove', cy + 110);
+        fire('pointerup', cy + 110);
+        const dr = document.getElementById('labDrawer');
+        return !dr.classList.contains('open') && dr.inert === true;
+        }"""
+    )
+    assert_check(swiped_closed, "cielo_v21_a11y: touch swipe-down on #drawerGrabber dismisses bottom sheet", failures)
+    ctx.close()
+
+    # Reduced motion discrete stepping on mercurio.html
+    ctx_rm = browser.new_context(
+        viewport={"width": 375, "height": 667},
+        device_scale_factor=2,
+        is_mobile=True,
+        has_touch=True,
+        reduced_motion="reduce",
+    )
+    page_rm = ctx_rm.new_page()
+    attach_diagnostics(page_rm, "mercurio_rm", errs, bad_res)
+    page_rm.goto(f"{base_url}/mercurio.html", wait_until="networkidle")
+    page_rm.wait_for_timeout(200)
+    t0 = float(page_rm.evaluate("() => document.getElementById('slTime').value"))
+    page_rm.click("#btnPlay")
+    page_rm.wait_for_timeout(120)
+    rm_state = page_rm.evaluate(
+        """() => ({
+        t1: Number(document.getElementById('slTime').value),
+        btnTxt: document.getElementById('btnPlay').textContent.trim()
+        })"""
+    )
+    assert_check(
+        rm_state["t1"] != t0 and "Animar" in rm_state["btnTxt"] and "Pausar" not in rm_state["btnTxt"],
+        f"mercurio_rm: prefers-reduced-motion steps discretely ({t0} -> {rm_state['t1']} d) without continuous loop",
+        failures,
+    )
+    ctx_rm.close()
 
 
 def verify_subpages_mobile(
@@ -377,6 +540,8 @@ def main() -> int:
             verify_cielo_portrait_and_gestures(browser, base_url, failures, page_errors, bad_responses)
             verify_cielo_cine_and_a11y(browser, base_url, failures, page_errors, bad_responses)
             verify_cielo_bottom_sheet_and_landscape(browser, base_url, failures, page_errors, bad_responses)
+            verify_deferred_network_budget(browser, base_url, failures, page_errors, bad_responses)
+            verify_v21_ux_and_a11y(browser, base_url, failures, page_errors, bad_responses)
             verify_subpages_mobile(browser, base_url, failures, page_errors, bad_responses)
 
             browser.close()

@@ -438,8 +438,57 @@
     }
   ];
 
+  var REFRACT_SPECS = {
+    mercury:       { r0: 0.0,   crit: 0.0  },
+    venus_surface: { r0: 2.35,  crit: 1.68 },
+    venus_clouds:  { r0: 0.36,  crit: 0.0  },
+    venus_top:     { r0: 0.03,  crit: 0.0  },
+    earth:         { r0: 0.575, crit: 0.0  },
+    mars:          { r0: 0.007, crit: 0.0  },
+    jupiter:       { r0: 0.24,  crit: 0.0  },
+    europa:        { r0: 0.0,   crit: 0.0  },
+    saturn:        { r0: 0.28,  crit: 0.0  },
+    titan:         { r0: 1.45,  crit: 0.0  },
+    uranus:        { r0: 0.38,  crit: 0.0  },
+    neptune:       { r0: 0.42,  crit: 0.0  },
+    pluto:         { r0: 0.0,   crit: 0.0  }
+  };
+
   var WORLD_BY_ID = {};
-  for (var i = 0; i < WORLDS.length; i++) WORLD_BY_ID[WORLDS[i].id] = WORLDS[i];
+  for (var i = 0; i < WORLDS.length; i++) {
+    var wi = WORLDS[i];
+    var rs = REFRACT_SPECS[wi.id] || { r0: 0.0, crit: 0.0 };
+    wi.refractHorizonDeg = rs.r0;
+    wi.superRefractCritDeg = rs.crit;
+    WORLD_BY_ID[wi.id] = wi;
+  }
+
+  var BENNETT_TAN0 = Math.tan((7.31 / 4.4) * (Math.PI / 180.0));
+
+  /** Refracción astronómica Δe(e_aparente) en radianes (Saemundsson/Bennett escalada por n₀ − 1 planetario). */
+  function refractionOffsetRad(world, apparentElevRad) {
+    var r0Deg = (world && world.refractHorizonDeg) || 0.0;
+    if (r0Deg <= 0.0) return 0.0;
+    var eDeg = Math.max(-2.6, Math.min(89.99, apparentElevRad * (180.0 / Math.PI)));
+    if (eDeg >= 89.95) return 0.0;
+    var argRad = (eDeg + 7.31 / (eDeg + 4.4)) * (Math.PI / 180.0);
+    var scale = BENNETT_TAN0 / Math.max(1e-4, Math.tan(argRad));
+    return Math.max(0.0, Math.min(r0Deg * 1.45, r0Deg * scale)) * (Math.PI / 180.0);
+  }
+
+  /** Dirección aparente refractada del centro solar a partir de su dirección geométrica exoatmosférica. */
+  function apparentSunDirection(world, geomSunDir) {
+    var r0Deg = (world && world.refractHorizonDeg) || 0.0;
+    if (r0Deg <= 0.0) return geomSunDir;
+    var elG = Math.asin(Math.max(-1.0, Math.min(1.0, geomSunDir[1])));
+    var elA = elG + refractionOffsetRad(world, elG);
+    elA = elG + refractionOffsetRad(world, elA);
+    elA = Math.min(0.5 * Math.PI - 1e-5, elG + refractionOffsetRad(world, elA));
+    var horiz = Math.hypot(geomSunDir[0], geomSunDir[2]);
+    if (horiz < 1e-6) return geomSunDir;
+    var cs = Math.cos(elA) / horiz;
+    return [geomSunDir[0] * cs, Math.sin(elA), geomSunDir[2] * cs];
+  }
 
   function getWorld(id) {
     return WORLD_BY_ID[id] || WORLD_BY_ID.earth;
@@ -823,6 +872,8 @@
     WORLDS: WORLDS,
     WORLD_BY_ID: WORLD_BY_ID,
     getWorld: getWorld,
+    refractionOffsetRad: refractionOffsetRad,
+    apparentSunDirection: apparentSunDirection,
     orbitalDistanceAU: orbitalDistanceAU,
     solveKeplerE: solveKeplerE,
     unwrappedTrueAnomaly: unwrappedTrueAnomaly,

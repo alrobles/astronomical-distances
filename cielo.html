@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Observatorio planetario · El Sol, el relieve y la atmósfera desde 13 mundos</title>
 <meta name="description" content="Observatorio físico en tiempo real del Sol, la atmósfera y el relieve planetario en 13 escenarios del Sistema Solar: espectros de 41 bandas, DEMs reales NASA PDS / USGS, panoramas 360° HDR en Blender Cycles y espectrómetro en JavaScript puro.">
 <meta name="theme-color" content="#05070b">
@@ -161,6 +163,31 @@
     background: #070a10;
     margin-top: 6px;
   }
+  table.spec-a11y-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6px;
+    font-size: 10.8px;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  table.spec-a11y-tbl th,
+  table.spec-a11y-tbl td {
+    padding: 3px 4px;
+    text-align: right;
+    border-top: 1px solid rgba(161, 185, 211, 0.12);
+  }
+  table.spec-a11y-tbl th:first-child,
+  table.spec-a11y-tbl td:first-child {
+    text-align: left;
+  }
+  table.spec-a11y-tbl th {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  table.spec-a11y-tbl td {
+    color: var(--fg);
+  }
   #graySwatch {
     width: 44px;
     height: 44px;
@@ -244,10 +271,10 @@
   </div>
 
   <!-- Tarjeta de procedencia instrumental (visible al activar ¿Qué está medido?) -->
-  <div id="provCard" hidden>
+  <div id="provCard" role="region" aria-labelledby="provStationTitle" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <strong style="color:#b2f2bb" id="provStationTitle">Procedencia de la estación</strong>
-      <button type="button" id="btnCloseProv" style="padding:1px 7px;font-size:11px">✕</button>
+      <button type="button" id="btnCloseProv" aria-label="Cerrar leyenda de procedencia" style="padding:1px 7px;font-size:11px">✕</button>
     </div>
     <div class="prov-swatches" id="provSwatches">
       <span><i class="prov-dot" style="background:#1fd97a"></i>Medido (altímetro/estéreo)</span>
@@ -296,8 +323,8 @@
 
   <!-- Cajón deslizante / hoja inferior de Instrumentos / Laboratorio (cero reflujo del lienzo) -->
   <aside class="obs-drawer" id="labDrawer" inert aria-label="Instrumentos astrofísicos y fotométricos">
-    <div class="drawer-grabber" aria-hidden="true"></div>
-    <div class="obs-drawer-head">
+    <div class="drawer-grabber" id="drawerGrabber" title="Desliza hacia abajo para cerrar"></div>
+    <div class="obs-drawer-head" id="drawerHead">
       <div>
         <strong style="font-family:var(--serif);font-size:17px;color:#fff">Instrumentos y telemetría</strong>
         <div class="note" id="engineBadge">Motor: iniciando…</div>
@@ -313,6 +340,14 @@
       </div>
       <canvas id="specCanvas" width="380" height="128" aria-label="Curva de radiancia espectral entre 380 y 780 nanómetros en el punto sondeado"></canvas>
       <div class="note" id="specBandHint" style="margin-top:5px">Muestra <i>L<sub>λ</sub></i> (W·m⁻²·sr⁻¹·nm⁻¹) desde las teselas <code>ADL2</code> Tipo 2 precalculadas con absorción molecular.</div>
+      <table class="spec-a11y-tbl" id="specTable" aria-label="Lectura numérica del espectrómetro en cuatro bandas diagnósticas" aria-live="polite">
+        <thead>
+          <tr><th>Banda</th><th>440 nm</th><th>550 nm</th><th>620 nm</th><th>730 nm</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><i>L<sub>λ</sub></i></td><td id="spV440">—</td><td id="spV550">—</td><td id="spV620">—</td><td id="spV730">—</td></tr>
+        </tbody>
+      </table>
     </div>
 
     <!-- 2. Telescopio Solar ND -->

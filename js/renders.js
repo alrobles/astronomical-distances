@@ -294,7 +294,7 @@
     var fallSrc = it.hasVideo ? ("assets/renders/" + it.scene + ".png") : heroSrc;
     card.innerHTML =
       '<div class="gcard-media">' +
-        '<img src="' + heroSrc + '" onerror="this.onerror=null;this.src=\'' + fallSrc + '\'" loading="lazy" alt="Fotograma hero renderizado en Blender Cycles de ' + it.title + '">' +
+        '<img src="' + heroSrc + '" loading="lazy" alt="Fotograma hero renderizado en Blender Cycles de ' + it.title + '">' +
         '<span class="gcard-badge">' + it.badge + '</span>' +
       '</div>' +
       '<div class="gcard-body">' +
@@ -306,6 +306,13 @@
           '<a href="cielo.html#' + it.scene + '&amp;mode=pano360" style="font-size:12.5px;margin-left:auto">Observatorio 360° →</a>' +
         '</div>' +
       '</div>';
+    var cardImg = card.querySelector("img");
+    if (cardImg && fallSrc !== heroSrc) {
+      cardImg.addEventListener("error", function onHeroErr() {
+        cardImg.removeEventListener("error", onHeroErr);
+        cardImg.src = fallSrc;
+      });
+    }
     card.querySelector(".btn-pick").addEventListener("click", function () {
       selectStation(it, true);
       window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });

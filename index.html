@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>El mismo Sol, trece cielos distintos · Simulaciones reales de distancias astronómicas</title>
 <meta name="description" content="Observatorio planetario interactivo en español construido sobre astrofísica, espectros de 41 bandas, topografía real NASA PDS / USGS y panoramas 360° HDR en Blender Cycles. Sin librerías.">
 <meta name="theme-color" content="#05070b">
@@ -270,7 +272,7 @@
     <a href="#cadena">Las vistas</a>
     <a href="#ciencia">La física</a>
     <a href="#rutas">Por dónde empezar</a>
-    <a class="gh" href="https://github.com/alrobles/astronomical-distances" target="_blank" rel="noopener">GitHub ↗</a>
+    <a class="gh" href="https://github.com/alrobles/astronomical-distances" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
   </nav>
 </header>
 
@@ -415,7 +417,7 @@
         <div class="cards">
           <a class="card lead" href="renders.html">
             <span class="art">
-              <img src="assets/renders/saturn.png" alt="Render volumétrico en Blender Cycles del cielo y los anillos de Saturno" loading="lazy">
+              <img src="assets/panos/saturn_hero.webp" width="1920" height="1080" decoding="async" alt="Render volumétrico en Blender Cycles del cielo y los anillos de Saturno" loading="lazy">
               <span class="hint">13 panoramas 360° HDR Dual-WebP + 7 animaciones Cycles frente a WebGL2 en vivo</span>
             </span>
             <span class="card-body">
@@ -447,7 +449,7 @@
       <h3>Qué está medido por sondas y dónde empieza el modelo</h3>
       <ul>
         <li><b>Topografía medida frente a detalle métrico:</b> los horizontes de Marte (HRSC+MOLA 200 m), Tierra (USGS 3DEP 36 m), Mercurio (MESSENGER 665 m), Venus (Magellan 4,6 km) y Plutón (New Horizons 300 m) provienen de datos públicos reales; en Europa y el exterior de Titán se combinan reflectancias medidas con relieve derivado, y las rocas menores que la celda del DEM se sintetizan estadísticamente (puedes inspeccionarlo píxel a píxel con el botón <b>¿Qué está medido?</b>).</li>
-        <li><b>Geometría esférica sin superrefracción:</b> la curvatura planetaria <i>d</i>²/(2<i>R<sub>p</sub></i>) es exacta en los 13 mundos, pero los rayos ópticos no integran la curvatura refractiva extrema de los 92 bar superficiales de Venus.</li>
+        <li><b>Refracción atmosférica frente a polarización:</b> la curvatura planetaria <i>d</i>²/(2<i>R<sub>p</sub></i>), la refracción de horizonte de Saemundsson/Bennett (aplastamiento vertical del Sol poniente) y el ángulo crítico de superrefracción superficial a 92 bar en Venus (1,68°) están modelados; la transferencia radiativa opera en intensidad escalar sin vectores de polarización de Stokes.</li>
         <li><b>Doble curva de respuesta declarada:</b> <b>AgX</b> conserva el matiz en aureolas intensas (modo contemplación) y <b>Khronos PBR Neutral</b> ofrece respuesta colorimétrica directa en el cajón de instrumentos; para comparar brillos absolutos activa <b>Cámara fija (Tierra)</b>.</li>
       </ul>
     </div>
@@ -502,7 +504,7 @@
     <p>HTML, CSS y JavaScript puro, sin librerías externas · Base <code>ADL2</code>, DEMs NASA/USGS y panoramas 360° HDR (Blender 4.2.7 Cycles).</p>
     <nav aria-label="Enlaces del pie">
       <a href="https://alrobles.github.io/atomic-simulation/" rel="noopener">atomic-simulation (del átomo a la estrella)</a>
-      <a href="https://github.com/alrobles/astronomical-distances" target="_blank" rel="noopener">Código en GitHub</a>
+      <a href="https://github.com/alrobles/astronomical-distances" target="_blank" rel="noopener noreferrer">Código en GitHub</a>
       <a href="cielo.html">Abrir observatorio</a>
     </nav>
   </div>
@@ -512,109 +514,6 @@
 <script src="js/atmosphere.js"></script>
 <script src="js/adl_loader.js"></script>
 <script src="js/raytracer.js"></script>
-<script>
-(function () {
-  "use strict";
-  var Astro = window.Astro, RT = window.Raytracer, ADL = window.ADLLoader;
-
-  var HERO_PRESETS = {
-    mars:    { r: 1.5237, sunAz: 265, yaw: 260, pitch: 8.5, q: "¿Qué parte del atardecer se vuelve azul frente al Monte Sharp?", tag: "NASA MRO/HRSC + MOLA · DEM 200 m", note: "1,52 au · Sol de 21,0' · polvo de hematita con difracción frontal azul sobre Cráter Gale" },
-    earth:   { r: 1.0000, sunAz: 88,  yaw: 88,  pitch: 9.0, q: "¿Cómo cambia el destello del Pacífico al bajar el Sol hacia el horizonte?", tag: "USGS 3DEP Costero · DEM 36 m + Cox–Munk", note: "1,00 au · Sol de 32,0' · dispersión Rayleigh N₂/O₂ + absorción de ozono Chappuis" },
-    mercury: { r: 0.3075, sunAz: 90,  yaw: 90,  pitch: 8.0, q: "¿Cuánto tarda en ocultarse un Sol casi tres veces más ancho que en la Tierra?", tag: "NASA MESSENGER MLA+MDIS · 90,85° O", note: "perihelio 0,31 au · Sol de 1,73° (10,6× flujo terrestre) · penumbra de 30,2 m a 1 km" },
-    saturn:  { r: 9.5826, sunAz: 0,   yaw: 0,   pitch: 20.0, q: "¿Dónde proyecta Saturno su propia sombra sobre el arco de los anillos A, B y C?", tag: "Cassini UVIS/VIMS · Estación 1 bar (28° N)", note: "9,58 au · Sol de 3,34' · 91,8 veces menos energía por m² bajo el sistema anular" },
-    pluto:   { r: 39.482, sunAz: 255, yaw: 255, pitch: 9.5, q: "¿Por qué en Plutón las sombras de las montañas casi no tienen borde difuso?", tag: "New Horizons LORRI/MVIC · DEM 300 m", note: "39,5 au · Sol de 0,81' (−18,8 mag) · penumbra de apenas 24 cm a 1 km frente a Al-Idrisi Montes" }
-  };
-
-  var curId = "mars";
-  var curElev = 3.2;
-  var heroCv = document.getElementById("heroSkyPreview");
-  var slEl = document.getElementById("heroSlElev");
-  var valEl = document.getElementById("heroValElev");
-  var labelEl = document.getElementById("heroLabel");
-  var qEl = document.getElementById("heroQuestion");
-  var tagEl = document.getElementById("heroStationTag");
-  var ctaEl = document.getElementById("heroPrimaryCta");
-  var miniCv = document.getElementById("miniSkyCard");
-
-  var hRenderer = (heroCv && RT) ? RT.createSkyRenderer(heroCv) : null;
-  var mRenderer = (miniCv && RT) ? RT.createSkyRenderer(miniCv) : null;
-
-  function loadWorldAssetsInto(wid, rend, onDone) {
-    if (!ADL || !rend) return;
-    var w = Astro.getWorld(wid);
-    var st = w.station || {};
-    var tasks = [];
-    if (st.profileId) {
-      tasks.push(ADL.loadADL2Profile(st.profileId).then(function (a) { rend.registerADL2Profile(st.profileId, a); }).catch(function () {}));
-    }
-    if (st.demId) {
-      tasks.push(ADL.loadStationDEMPackage(st.demId).then(function (d) { rend.registerDEMPackage(st.demId, d); }).catch(function () {}));
-    }
-    if (tasks.length) Promise.all(tasks).then(onDone);
-  }
-
-  function paintHero() {
-    if (!hRenderer) return;
-    var p = HERO_PRESETS[curId] || HERO_PRESETS.mars;
-    var w = Astro.getWorld(curId);
-    hRenderer.render({
-      worldId: curId,
-      rAU: p.r,
-      sunElevDeg: curElev,
-      sunAzDeg: p.sunAz,
-      exposureMode: "adapted",
-      camYawDeg: p.yaw,
-      camPitchDeg: p.pitch,
-      fovYDeg: 50
-    });
-    if (valEl) valEl.textContent = curElev.toFixed(1).replace(".", ",") + "°";
-    if (qEl) qEl.textContent = p.q;
-    if (tagEl) tagEl.textContent = p.tag;
-    if (labelEl) labelEl.innerHTML = "<b>" + w.name + "</b> — " + p.note;
-    if (ctaEl) ctaEl.href = "cielo.html#" + curId + "&el=" + curElev.toFixed(1);
-  }
-
-  function drawMini() {
-    if (!mRenderer) return;
-    mRenderer.render({
-      worldId: "mars",
-      sunElevDeg: 2.8,
-      sunAzDeg: 265,
-      exposureMode: "adapted",
-      splitEarth: true,
-      camYawDeg: 260,
-      camPitchDeg: 9.0,
-      fovYDeg: 48
-    });
-  }
-
-  if (slEl) {
-    slEl.addEventListener("input", function (e) {
-      curElev = parseFloat(e.target.value);
-      paintHero();
-    });
-  }
-
-  Array.prototype.forEach.call(document.querySelectorAll(".hook-pill"), function (btn) {
-    btn.addEventListener("click", function () {
-      curId = btn.dataset.wid;
-      curElev = parseFloat(btn.dataset.el);
-      if (slEl) slEl.value = String(curElev);
-      Array.prototype.forEach.call(document.querySelectorAll(".hook-pill"), function (b) {
-        b.classList.toggle("on", b === btn);
-      });
-      paintHero();
-      loadWorldAssetsInto(curId, hRenderer, paintHero);
-    });
-  });
-
-  paintHero();
-  drawMini();
-  loadWorldAssetsInto("mars", hRenderer, paintHero);
-  loadWorldAssetsInto("mars", mRenderer, drawMini);
-  loadWorldAssetsInto("earth", mRenderer, drawMini);
-  window.addEventListener("resize", function () { paintHero(); drawMini(); });
-})();
-</script>
+<script src="js/index.js"></script>
 </body>
 </html>

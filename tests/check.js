@@ -503,5 +503,100 @@ console.log("\n── 10. Activos de KU HPC (7 vídeos + 13 panoramas 360° HDR 
   ok(cleanHygiene, "Higiene alrobles Factory: cero nombres versionados (*_vN.py) y cero rutas locales cableadas");
 }
 
+console.log("\n── 11. Mejoras v2.1: extinción 8 bandas correlated-k, refracción atmosférica, SHA-256 y cero HPC público ──");
+{
+  var cryptoNode = require("crypto");
+  var adlDir21 = path.join(__dirname, "..", "assets", "adl2");
+  var earthT1_21 = ADL.parseADL2Type1(readGunzipArrayBuffer(path.join(adlDir21, "earth_adl2.bin.gz")));
+  var nepT1_21 = ADL.parseADL2Type1(readGunzipArrayBuffer(path.join(adlDir21, "neptune_adl2.bin.gz")));
+  var nepT2_21 = ADL.parseADL2Type2(readGunzipArrayBuffer(path.join(adlDir21, "neptune_spec32.bin.gz")));
+
+  var tTopEarth = ADL.sampleADL2SunTransRGB(earthT1_21, earthT1_21.topKm, 1.0);
+  ok(near(tTopEarth[0], 1.0, 2e-3) && near(tTopEarth[1], 1.0, 2e-3) && near(tTopEarth[2], 1.0, 2e-3),
+     "Punto blanco 8 bandas correlated-k en techo atmosférico (1 au): T_RGB = [" +
+     tTopEarth[0].toFixed(4) + ", " + tTopEarth[1].toFixed(4) + ", " + tTopEarth[2].toFixed(4) + "]");
+
+  var tLowEarth = ADL.sampleADL2SunTransRGB(earthT1_21, 0.002, 0.08);
+  ok(tLowEarth[0] > tLowEarth[1] && tLowEarth[1] > tLowEarth[2] && tLowEarth[0] > tLowEarth[2] * 3.0,
+     "Enrojecimiento Rayleigh + Chappuis O₃ en Tierra (μ₀=0,08): T_R=" + tLowEarth[0].toFixed(3) +
+     " > T_G=" + tLowEarth[1].toFixed(3) + " > T_B=" + tLowEarth[2].toFixed(3));
+
+  var t8Nep = ADL.sampleADL2SunTrans8(nepT1_21, 0.002, 0.25);
+  var tNepHigh = ADL.sampleADL2SunTransRGB(nepT1_21, 0.002, 0.80);
+  var tNepLow = ADL.sampleADL2SunTransRGB(nepT1_21, 0.002, 0.25);
+  ok(t8Nep[2] > t8Nep[7] * 10.0 && tNepHigh[1] > tNepHigh[0] && tNepHigh[2] > tNepHigh[0] && tNepLow[1] > tNepLow[0] * 1.35,
+     "Ventana cian-verde y corte CH₄ 727 nm en Neptuno (8 bandas): T₈(500 nm)/T₈(740 nm)=" +
+     (t8Nep[2] / Math.max(1e-6, t8Nep[7])).toFixed(1) + "×; T_RGB(μ₀=0,8)=[" +
+     tNepHigh[0].toFixed(3) + ", " + tNepHigh[1].toFixed(3) + ", " + tNepHigh[2].toFixed(3) + "]");
+
+  var nepW21 = Astro.getWorld("neptune");
+  var pNepNoAdl1 = RT.buildRenderPack(nepW21, { rAU: nepW21.aAU, sunElevDeg: 53.0 });
+  var origTransR = pNepNoAdl1.ms.directTransRGB[0];
+  var pNepAdl = RT.buildRenderPack(nepW21, { rAU: nepW21.aAU, sunElevDeg: 53.0, adlProfile: nepT1_21 });
+  var pNepNoAdl2 = RT.buildRenderPack(nepW21, { rAU: nepW21.aAU, sunElevDeg: 53.0 });
+  ok(pNepAdl.ms.directTransRGB[1] > pNepAdl.ms.directTransRGB[0] &&
+     pNepAdl.ms.directTransRGB[2] > pNepAdl.ms.directTransRGB[0] &&
+     pNepNoAdl2.ms.directTransRGB[0] === origTransR,
+     "buildRenderPack integra ADL2 8 bandas sin mutar sosCache compartido");
+
+  var nepSpec21 = ADL.querySpectrum32(nepT2_21, 0.002, 0.25, 0.25, 0.0, nepW21.aAU);
+  ok(nepSpec21.directSunTrans32 && nepSpec21.directSunTrans32.length === 32 &&
+     nepSpec21.directSunTrans32[5] > nepSpec21.directSunTrans32[27] * 4.0,
+     "querySpectrum32 exporta directSunTrans32 (32λ) con absorción CH₄ sobre el disco solar");
+
+  var earthW21 = Astro.getWorld("earth");
+  var ref0 = Astro.refractionOffsetRad(earthW21, 0.0) * (180.0 / Math.PI);
+  var ref5 = Astro.refractionOffsetRad(earthW21, 5.0 * Math.PI / 180.0) * (180.0 / Math.PI);
+  var ref45 = Astro.refractionOffsetRad(earthW21, 45.0 * Math.PI / 180.0) * (180.0 / Math.PI);
+  var refZen = Astro.refractionOffsetRad(earthW21, 89.99 * Math.PI / 180.0);
+  ok(near(ref0, 0.575, 0.02) && ref0 > ref5 && ref5 > ref45 && refZen === 0.0,
+     "Refracción atmosférica Saemundsson/Bennett en Tierra: R(0°)=" + (ref0 * 60).toFixed(1) + "', R(5°)=" +
+     (ref5 * 60).toFixed(1) + "', R(45°)=" + (ref45 * 60).toFixed(2) + "', R(90°)=0");
+
+  var geomSpan = (0.533 * Math.PI / 180.0 - Astro.refractionOffsetRad(earthW21, 0.533 * Math.PI / 180.0)) -
+                 (0.0 - Astro.refractionOffsetRad(earthW21, 0.0));
+  var flattenPct = (1.0 - (0.533 * Math.PI / 180.0) / geomSpan) * 100.0;
+  ok(flattenPct > 12.0 && flattenPct < 22.0,
+     "Achatamiento diferencial del Sol poniente en Tierra: compresión vertical aparente = " + flattenPct.toFixed(1) + " %");
+
+  ok(Astro.refractionOffsetRad(Astro.getWorld("mercury"), 0.0) === 0.0 &&
+     Astro.refractionOffsetRad(Astro.getWorld("europa"), 0.0) === 0.0 &&
+     Astro.refractionOffsetRad(Astro.getWorld("pluto"), 0.0) === 0.0,
+     "Mundos sin refracción apreciable (Mercurio, Europa, Plutón): R(0°) = 0 exacto");
+
+  var venW21 = Astro.getWorld("venus_surface");
+  var mockCv21 = { clientWidth: 640, clientHeight: 360, width: 640, height: 360, getContext: function () { return null; } };
+  var rend21 = RT.createSkyRenderer(mockCv21, { forceCanvas2D: true });
+  rend21.render({ worldId: "venus_surface", rAU: venW21.aAU, sunElevDeg: 25.0, sunAzDeg: 0.0, camYawDeg: 0.0, camPitchDeg: 1.0, fovYDeg: 40.0 });
+  var prVenCrit = rend21.probePixel(0.5, 0.5);
+  ok(venW21.superRefractCritDeg === 1.68 && prVenCrit.hitGround,
+     "Super-refracción crítica a 92 bar en Venus (0 km): ángulo crítico = " + venW21.superRefractCritDeg + "° atrapa rayos rasantes (+1,0° → hitGround)");
+
+  var adlMan21 = JSON.parse(fs.readFileSync(path.join(adlDir21, "manifest.json"), "utf8"));
+  var allShaOk = adlMan21.profiles.every(function (p) {
+    var h1 = cryptoNode.createHash("sha256").update(fs.readFileSync(path.join(adlDir21, p.type1_file))).digest("hex");
+    var h2 = cryptoNode.createHash("sha256").update(fs.readFileSync(path.join(adlDir21, p.type2_file))).digest("hex");
+    return h1.startsWith(p.type1_sha256) && h2.startsWith(p.type2_sha256);
+  });
+  ok(allShaOk, "Integridad criptográfica SHA-256 verificada en las 22 teselas .bin.gz de assets/adl2/manifest.json");
+
+  var glslOk = RT.FRAG_SRC.indexOf("uAdlTSunTex") !== -1 &&
+               RT.FRAG_SRC.indexOf("uAdlOptics8Tex") !== -1 &&
+               RT.FRAG_SRC.indexOf("refractOffsetRad") !== -1 &&
+               RT.FRAG_SRC.indexOf("rPanoT") !== -1;
+  ok(glslOk, "Shader GLSL 300 es v2.1 integra uAdlTSunTex, uAdlOptics8Tex, refractOffsetRad y rPanoT (anillos en 360°)");
+
+  var root21 = path.join(__dirname, "..");
+  var pubFiles = fs.readdirSync(root21).filter(function (f) { return f.endsWith(".html"); }).map(function (f) { return path.join(root21, f); });
+  ["js", "css"].forEach(function (d) {
+    fs.readdirSync(path.join(root21, d)).forEach(function (f) {
+      if (f.endsWith(".js") || f.endsWith(".css")) pubFiles.push(path.join(root21, d, f));
+    });
+  });
+  var hpcRe = /kuhpc|sixhour|\bhpc\b/i;
+  var zeroPublicHpc = pubFiles.every(function (fp) { return !hpcRe.test(fs.readFileSync(fp, "utf8")); });
+  ok(zeroPublicHpc, "Política web pública: 0 menciones a kuhpc/sixhour/HPC en HTML, JS y CSS públicos");
+}
+
 console.log("\nResumen: " + pass + " pruebas superadas, " + fail + " fallos.");
 if (fail > 0) process.exit(1);

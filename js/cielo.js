@@ -55,7 +55,10 @@
     if (parts[0] && Astro.WORLD_BY_ID[parts[0]]) state.worldId = parts[0];
     for (var hi = 1; hi < parts.length; hi++) {
       var kv = parts[hi].split("=");
-      if (kv[0] === "el" && !isNaN(parseFloat(kv[1]))) customInitElev = parseFloat(kv[1]);
+      if (kv[0] === "el") {
+        var elParsed = parseFloat(kv[1]);
+        if (Number.isFinite(elParsed)) customInitElev = Math.max(-18.0, Math.min(90.0, elParsed));
+      }
       if (kv[0] === "mode" && (kv[1] === "pano360" || kv[1] === "cine" || kv[1] === "live")) customInitMode = kv[1];
     }
   }
@@ -78,14 +81,17 @@
   var dirty = false;
   var lastPack = null;
 
-  // Construir muelle horizontal de 13 estaciones
+  // Construir muelle horizontal de 13 estaciones con roving tabindex y navegación por flechas WAI-ARIA
   var tabsBox = $("worldTabs");
   Astro.WORLDS.forEach(function (w) {
     var btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "wtab" + (w.id === state.worldId ? " on" : "");
+    var isInit = w.id === state.worldId;
+    btn.className = "wtab" + (isInit ? " on" : "");
     btn.setAttribute("role", "tab");
-    btn.setAttribute("aria-selected", String(w.id === state.worldId));
+    btn.setAttribute("aria-selected", String(isInit));
+    btn.setAttribute("aria-controls", "skyCanvas");
+    btn.tabIndex = isInit ? 0 : -1;
     btn.dataset.wid = w.id;
     var tag = (w.station && w.station.demId) ? (w.shortLabel + " · DEM") : w.shortLabel;
     btn.innerHTML = "<b>" + w.name + "</b><small>" + tag + "</small>";
@@ -93,6 +99,25 @@
       selectWorld(w.id, true);
     });
     tabsBox.appendChild(btn);
+  });
+
+  tabsBox.addEventListener("keydown", function (e) {
+    var tabs = Array.prototype.slice.call(tabsBox.children);
+    var curIdx = -1;
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].dataset.wid === state.worldId) { curIdx = i; break; }
+    }
+    if (curIdx < 0) return;
+    var nextIdx = -1;
+    if (e.key === "ArrowRight") nextIdx = (curIdx + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") nextIdx = (curIdx - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = tabs.length - 1;
+    if (nextIdx >= 0) {
+      e.preventDefault();
+      selectWorld(tabs[nextIdx].dataset.wid, true);
+      tabs[nextIdx].focus();
+    }
   });
 
   function ensurePanoManifest() {
@@ -184,14 +209,11 @@
       }
     }
 
-    loadPanoramaIntoGPU(reqWorld, sig).then(function (info) {
-      if (!info) return;
-      if (state.viewMode === "pano360") {
-        applyBakedPanoramaMetaIfActive(info, reqWorld, reqGen);
-      } else if (state.worldId === reqWorld) {
-        updateAssetPill();
-      }
-    });
+    if (state.viewMode === "pano360") {
+      loadPanoramaIntoGPU(reqWorld, sig).then(function (info) {
+        if (info) applyBakedPanoramaMetaIfActive(info, reqWorld, reqGen);
+      });
+    }
   }
 
   function updateAssetPill() {
@@ -203,7 +225,7 @@
     } else if (state.viewMode === "cine") {
       parts.push("Vídeo Cycles");
     } else {
-      parts.push((st.profileId && loadedFlags.adl[st.profileId]) ? "ADL2 41λ" : "SOS 3λ");
+      parts.push((st.profileId && loadedFlags.adl[st.profileId]) ? "ADL2 41λ+8λ" : "SOS 3λ");
       if (st.demId) parts.push(loadedFlags.dem[st.demId] ? "DEM 16-bit" : "DEM…");
     }
     $("pillAssetStatus").textContent = parts.join(" · ");
@@ -263,6 +285,7 @@
       var on = b.dataset.wid === id;
       b.classList.toggle("on", on);
       b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
       if (on && b.scrollIntoView) {
         try { b.scrollIntoView({ block: "nearest", inline: "center", behavior: reduceMotion ? "auto" : "smooth" }); } catch (e) {}
       }
@@ -411,12 +434,19 @@
       if (vals[i] > maxV) { maxV = vals[i]; peakIdx = i; }
     }
 
-    var bands = [
-      { nm: 450, lbl: "450" },
-      { nm: 590, lbl: "O₃" },
-      { nm: 619, lbl: "CH₄" },
-      { nm: 727, lbl: "CH₄" }
-    ];
+    var widSpec = (info && info.worldId) || state.worldId;
+    var bands;
+    if (widSpec === "earth") {
+      bands = [{ nm: 450, lbl: "Rayleigh" }, { nm: 590, lbl: "O₃" }, { nm: 760, lbl: "O₂" }];
+    } else if (widSpec === "mars") {
+      bands = [{ nm: 450, lbl: "Fe₂O₃" }, { nm: 600, lbl: "600" }, { nm: 740, lbl: "polvo" }];
+    } else if (widSpec.indexOf("venus") === 0) {
+      bands = [{ nm: 420, lbl: "H₂SO₄" }, { nm: 550, lbl: "550" }, { nm: 720, lbl: "CO₂" }];
+    } else if (widSpec === "jupiter" || widSpec === "saturn" || widSpec === "titan" || widSpec === "uranus" || widSpec === "neptune") {
+      bands = [{ nm: 450, lbl: "450" }, { nm: 619, lbl: "CH₄" }, { nm: 727, lbl: "CH₄" }];
+    } else {
+      bands = [{ nm: 430, lbl: "430" }, { nm: 550, lbl: "550" }, { nm: 700, lbl: "700" }];
+    }
     ctx.font = Math.round(9.5 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, monospace";
     for (var b = 0; b < bands.length; b++) {
       var bx = padL + ((bands[b].nm - 380) / 400) * pw;
@@ -438,6 +468,25 @@
     ctx.fillText("380 nm", padL, H - 3 * dpr);
     ctx.fillText("580 nm", padL + 0.46 * pw, H - 3 * dpr);
     ctx.fillText("780 nm", W - padR - 38 * dpr, H - 3 * dpr);
+
+    function fmtSpecCell(v) {
+      if (v <= 1e-12) return "0";
+      return (v >= 10 ? v.toFixed(1) : (v >= 0.01 ? v.toFixed(3) : v.toExponential(1))).replace(".", ",");
+    }
+    function sampleAtNm(targetNm) {
+      var best = 0, bestD = 1e9;
+      for (var q = 0; q < wl.length; q++) {
+        var d = Math.abs(wl[q] - targetNm);
+        if (d < bestD) { bestD = d; best = q; }
+      }
+      return vals[best] || 0.0;
+    }
+    if ($("spV440")) {
+      $("spV440").textContent = fmtSpecCell(sampleAtNm(440));
+      $("spV550").textContent = fmtSpecCell(sampleAtNm(550));
+      $("spV620").textContent = fmtSpecCell(sampleAtNm(620));
+      $("spV730").textContent = fmtSpecCell(sampleAtNm(730));
+    }
 
     if (maxV <= 1e-12) {
       ctx.fillStyle = "#9aa4b0";
@@ -489,15 +538,17 @@
     ADL.loadADL2Spectrometer(tileId).then(function (t2) {
       if (mySeq !== specReqSeq || !state.labOpen) return;
       var spec = ADL.querySpectrum32(t2, probe.obsAltKm, probe.muV, probe.muS, probe.deltaPhiRad, probe.rAU);
-      // Si la sonda impacta el disco solar no ocultado, calibrar cuerpo negro 5772 K a la radiancia espectral real (I_550nm / 400 nm)
+      // Si la sonda impacta el disco solar no ocultado, aplicar extinción espectral dependiente de λ (32 bandas) sobre Planck 5772 K
       if (probe.inSolarDisk) {
         var lamRef = 0.55;
         var pRef = (1.0 / Math.pow(lamRef, 5)) / (Math.exp(1.4388 / (lamRef * 0.5772)) - 1.0);
-        var spec550 = (probe.diskCentralSurfaceRadG / 400.0) * (probe.diskTransmittanceRGB ? probe.diskTransmittanceRGB[1] : 1.0);
+        var baseSpec550 = probe.diskCentralSurfaceRadG / 400.0;
+        var t32 = spec.directSunTrans32;
         for (var k = 0; k < spec.radiancePerNm.length; k++) {
           var lamUm = spec.wavelengthsNm[k] * 1e-3;
           var pLam = (1.0 / Math.pow(lamUm, 5)) / (Math.exp(1.4388 / (lamUm * 0.5772)) - 1.0);
-          spec.radiancePerNm[k] += spec550 * (pLam / pRef);
+          var tLam = t32 ? t32[k] : (probe.diskTransmittanceRGB ? probe.diskTransmittanceRGB[1] : 1.0);
+          spec.radiancePerNm[k] += baseSpec550 * tLam * (pLam / pRef);
         }
       }
       drawSpectrumCurve(spec, probe);
@@ -585,6 +636,8 @@
   function toggleLabDrawer(forceState, restoreFocus) {
     state.labOpen = forceState !== undefined ? forceState : !state.labOpen;
     var dr = $("labDrawer");
+    dr.style.transform = "";
+    dr.style.transition = "";
     dr.inert = !state.labOpen;
     dr.classList.toggle("open", state.labOpen);
     $("btnToggleLab").setAttribute("aria-expanded", String(state.labOpen));
@@ -597,6 +650,47 @@
       if (targetBtn && targetBtn.focus) targetBtn.focus({ preventScroll: true });
     }
   }
+
+  // Gesto swipe-down en el asa / cabecera de la hoja inferior móvil (#labDrawer)
+  (function bindDrawerSwipeDown() {
+    var dr = $("labDrawer");
+    var grab = $("drawerGrabber");
+    var head = $("drawerHead");
+    if (!dr || !grab) return;
+    var sw = null;
+    function startSwipe(e) {
+      if (!state.labOpen || window.innerWidth > 760 || dr.scrollTop > 4) return;
+      if (e.target && e.target.closest && e.target.closest("button")) return;
+      sw = { id: e.pointerId, y0: e.clientY, dy: 0 };
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    function moveSwipe(e) {
+      if (!sw || e.pointerId !== sw.id) return;
+      sw.dy = Math.max(0, e.clientY - sw.y0);
+      if (sw.dy > 2) {
+        dr.style.transition = "none";
+        dr.style.transform = "translateY(" + Math.round(sw.dy) + "px)";
+      }
+    }
+    function endSwipe(e, cancel) {
+      if (!sw || e.pointerId !== sw.id) return;
+      var dy = sw.dy;
+      sw = null;
+      dr.style.transition = "";
+      dr.style.transform = "";
+      if (!cancel && dy > 56) {
+        toggleLabDrawer(false, true);
+      }
+    }
+    [grab, head].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener("pointerdown", startSwipe);
+      el.addEventListener("pointermove", moveSwipe);
+      el.addEventListener("pointerup", function (e) { endSwipe(e, false); });
+      el.addEventListener("pointercancel", function (e) { endSwipe(e, true); });
+      el.addEventListener("lostpointercapture", function (e) { endSwipe(e, true); });
+    });
+  })();
 
   // ===================== INTERACCIÓN DIRECTA: SOL, CÁMARA Y PELLIZCO MULTITÁCTIL =====================
   var dragCtx = null;

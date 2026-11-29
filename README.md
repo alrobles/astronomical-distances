@@ -1,4 +1,4 @@
-# El mismo Sol, trece cielos distintos (`astronomical-distances` v2.0)
+# El mismo Sol, trece cielos distintos (`astronomical-distances` v2.1)
 
 Observatorio planetario interactivo en español (**HTML + CSS + JavaScript puro, cero librerías externas ni paso de compilación**), respaldado por una **base de datos física precalculada (`ADL2`) de 41 bandas espectrales**, **modelos digitales de elevación abiertos (`ADDM`) de misiones NASA PDS / USGS** y **13 panoramas equirectangulares 360° HDR + 7 secuencias volumétricas** renderizados con **Blender 4.2.7 Cycles** en el supercomputador **`kuhpc` (`sixhour`)**.
 
@@ -14,14 +14,15 @@ Observatorio planetario interactivo en español (**HTML + CSS + JavaScript puro,
 | [`mercurio.html`](mercurio.html) | **Resonancia 3:2 y el doble amanecer de Mercurio**: integración exacta de la ecuación de Kepler (*e* = 0,20563) mostrando los **8,11 días terrestres** retrógrados alrededor del perihelio y las tres bandas de longitud Oeste cerca de 90° O. |
 | [`renders.html`](renders.html) | **Archivo completo KU HPC (Cycles 360° HDR vs WebGL2)**: los **13 panoramas 360° HDR Dual-WebP** con micro-desplazamiento adaptativo y las **7 animaciones volumétricas** sincronizados en giro de cámara con el motor WebGL2 en vivo. |
 
-## Arquitectura física v2.0
+## Arquitectura física v2.1
 
-1. **Fotometría solar exacta y penumbra finita (`js/astro.js`, `js/adl_loader.js`, `js/raytracer.js`):**
+1. **Fotometría solar exacta, refracción atmosférica y penumbra finita (`js/astro.js`, `js/adl_loader.js`, `js/raytracer.js`):**
    - Radio angular exacto $\alpha_\odot = \arcsin(R_\odot/r)$, ángulo sólido racionalizado $\Omega_\odot = \frac{2\pi x^2}{1 + \sqrt{1 - x^2}}$ inmune a cancelación numérica y cuadratura sub-píxel $|\mathbf{\Delta} \times \mathbf{s}|^2 \le \sin^2\alpha_\odot |\mathbf{d}|^2$ estable en `float32` hasta Plutón ($0,81'$).
+   - Refracción atmosférica diferencial en el horizonte (fórmula de Saemundsson/Bennett escalada por refractividad planetaria: $34,5'$ y achatamiento vertical del $\sim 16\,\%$ al ponerse el Sol en la Tierra; ángulo crítico de super-refracción de $1,68^\circ$ a $92\,\text{bar}$ en la superficie de Venus).
    - Integral analítica exacta $f_u(q)$ del disco solar finito recortado por aristas topográficas con oscurecimiento de limbo lineal $u_\lambda$, capturando el **contraste de penumbra de $128,4\times$** entre Mercurio en perihelio ($30,2\,\text{m}$ a $1\,\text{km}$) y Plutón ($24\,\text{cm}$ a $1\,\text{km}$).
-2. **Base espectral precalculada `ADL2` (`hpc/spectral_optics.py`, `hpc/spectral_db.py`, `assets/adl2/`):**
-   - Transferencia radiativa esférica de 41 bandas (`380–780 nm`, paso `10 nm`) con absorción molecular *correlated-k* ($\text{O}_3$ Chappuis, $\text{CH}_4$ en $619/727\,\text{nm}$, $\text{H}_2\text{O}$ y gotas de $\text{H}_2\text{SO}_4$), proyectada a **CIE 1931 XYZ** y codificada en texturas GPU 3D `RGB9_E5` con **dos ramas estrictamente separadas** en el horizonte geométrico $\mu_g(h)$ (cero contaminación suelo-cielo).
-   - Teselas perezosas Tipo 2 de **32 bandas** (`*_spec32.bin.gz`) para consultar en tiempo real la curva espectral $L_\lambda$ ($\text{W}\cdot\text{m}^{-2}\cdot\text{sr}^{-1}\cdot\text{nm}^{-1}$) de cualquier punto del cielo.
+2. **Base espectral precalculada `ADL2` en 41λ + 8 bandas GPU *correlated-k* (`hpc/spectral_optics.py`, `hpc/spectral_db.py`, `assets/adl2/`):**
+   - Transferencia radiativa esférica de 41 bandas (`380–780 nm`, paso `10 nm`) con absorción molecular *correlated-k* ($\text{O}_3$ Chappuis, $\text{CH}_4$ en $619/727\,\text{nm}$, $\text{H}_2\text{O}$ y gotas de $\text{H}_2\text{SO}_4$), proyectada a **CIE 1931 XYZ** en texturas GPU 3D `RGB9_E5` (órdenes múltiples $L_{\ge 2}$ con ramas estrictamente separadas en $\mu_g(h)$) más tablas GPU `RGBA32F` de **8 bandas espectrales** (`uAdlTSunTex` y `uAdlOptics8Tex`) para extinción solar directa, dispersión simple $L_1$ y atenuación de anillos de Saturno tanto en vivo como en panoramas 360° HDR, con verificación criptográfica `SHA-256` contra `manifest.json`.
+   - Teselas perezosas Tipo 2 de **32 bandas** (`*_spec32.bin.gz`) con transmitancia directa de 32 canales (`directSunTrans32`) sobre el disco solar y tabla accesible en vivo (`#specTable`).
 3. **Relieve abierto real `ADDM` y procedencia `¿Qué está medido?` (`hpc/planetary_dem.py`, `assets/dem/`):**
    - Extracción por `HTTP Range` de ventanas reales de dominio público en formato entero `R16UI` (`uint16` con codificación delta por filas), curvatura planetaria exacta $d^2/(2R_p)$, cotas de horizonte en 24 sectores acimutales ($4,12''$ de cuantización) y BRDFs físicas (Hapke con pico de oposición, Oren–Nayar, hielo Fresnel + SSS y océano dieléctrico de Cox–Munk):
      - **Marte:** Cráter Gale frente al Monte Sharp (`Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2`, $5\,148\,\text{m}$ de desnivel).
@@ -47,6 +48,7 @@ js/astro.js                     constantes IAU, Kepler, Mercurio 3:2, columna un
 js/atmosphere.js                cáscara esférica estable, anillos de Saturno y solver SOS de respaldo
 js/adl_loader.js                decodificador binario ADL2 (RGB9_E5/FP16), ADDM (R16UI), penumbra f_u(q) y AgX
 js/raytracer.js                 motor WebGL2 GLSL 300 es (LUTs 3D, DEM R16UI, visor 360° HDR, Display-P3)
+js/index.js                     control interactivo de portada y carga diferida bajo el pliegue
 js/cielo.js                     interfaz contemplativa, arrastre directo del Sol y espectrómetro de 32 bandas
 js/escala.js                    interfaz de escala.html
 js/mercurio.js                  interfaz de mercurio.html
@@ -66,6 +68,7 @@ hpc/blender_sky_worker.py       worker de animaciones volumétricas para Blender
 hpc/submit_kuhpc.py             orquestador Slurm en sixhour (vídeos y panoramas 360° HDR)
 tests/check.js                  suite automática de física, colorimetría, DEMs y activos KU HPC
 tests/mobile_check.py           suite E2E Playwright para vistas móviles (retrato/paisaje, gestos y accesibilidad)
+tests/security_check.py         auditoría defensiva estática + Playwright (CSP estricto, integridad y aislamiento)
 docs/AGENT_DISCUSSIONS.md       registro de paneles multi-agente (Antigravity + Devin + Muse)
 ```
 
@@ -78,6 +81,9 @@ node tests/check.js
 
 # Suite E2E móvil con Playwright (320x568, 375x667, 390x844, 844x390 paisaje, pellizco multitáctil y modo Cine)
 python3 tests/mobile_check.py
+
+# Auditoría defensiva de seguridad web (estática + CSP activo en navegador; admite --url https://...)
+python3 tests/security_check.py
 
 # Compuerta estática de calidad Python para todo el pipeline y pruebas
 python-factory-gate --with-ruff .

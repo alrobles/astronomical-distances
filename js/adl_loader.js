@@ -350,6 +350,56 @@
     return { directXYZ: dir, diffuseXYZ: dif, ambientLux: Math.max(0.02, (127500.0 / 1361.0) * (dir[1] + dif[1])) };
   }
 
+  /** Muestreo bilineal en (uh, us) de la transmitancia solar directa de 8 bandas correlated-k (paridad 1:1 con GPU). */
+  function sampleADL2SunTrans8(adl, hKm, muS) {
+    var out = new Float32Array(8);
+    if (!adl || adl.isVacuum) {
+      var v = muS > 0.0 ? 1.0 : 0.0;
+      for (var k = 0; k < 8; k++) out[k] = v;
+      return out;
+    }
+    var uh = Math.sqrt(Math.max(0.0, Math.min(1.0, (hKm - adl.baseKm) / Math.max(1e-3, adl.topKm - adl.baseKm)))) * (adl.nh - 1);
+    var ih0 = Math.min(adl.nh - 1, Math.max(0, Math.floor(uh)));
+    var ih1 = Math.min(adl.nh - 1, ih0 + 1);
+    var fh = uh - ih0;
+
+    var sgnS = muS < 0.0 ? -1.0 : (muS > 0.0 ? 1.0 : 0.0);
+    var us = Math.max(0.0, Math.min(adl.ns - 1, ((sgnS * Math.sqrt(Math.abs(muS)) + 0.42) / 1.42) * (adl.ns - 1)));
+    var is0 = Math.min(adl.ns - 1, Math.max(0, Math.floor(us)));
+    var is1 = Math.min(adl.ns - 1, is0 + 1);
+    var fs = us - is0;
+
+    var ns = adl.ns;
+    for (var b = 0; b < 8; b++) {
+      var v00 = adl.tSun8[(ih0 * ns + is0) * 8 + b];
+      var v01 = adl.tSun8[(ih0 * ns + is1) * 8 + b];
+      var v10 = adl.tSun8[(ih1 * ns + is0) * 8 + b];
+      var v11 = adl.tSun8[(ih1 * ns + is1) * 8 + b];
+      out[b] = (1.0 - fh) * ((1.0 - fs) * v00 + fs * v01) + fh * ((1.0 - fs) * v10 + fs * v11);
+    }
+    return out;
+  }
+
+  /** Proyecta un vector de 8 bandas solares a Rec.709 lineal usando m8ToXYZ y CIE XYZ D65 (escala 1361 W/m²). */
+  function projectADL2Bands8ToRGB(adl, vals8, scale) {
+    var x = 0.0, y = 0.0, z = 0.0;
+    var m = adl.m8ToXYZ;
+    for (var b = 0; b < 8; b++) {
+      var vb = vals8[b];
+      x += m[b] * vb;
+      y += m[8 + b] * vb;
+      z += m[16 + b] * vb;
+    }
+    var rgb = xyzToLinearRec709(x * scale, y * scale, z * scale);
+    return [Math.max(0.0, rgb[0]), Math.max(0.0, rgb[1]), Math.max(0.0, rgb[2])];
+  }
+
+  function sampleADL2SunTransRGB(adl, hKm, muS) {
+    var t8 = sampleADL2SunTrans8(adl, hKm, muS);
+    var rgb = projectADL2Bands8ToRGB(adl, t8, 1.0 / 1361.0);
+    return [Math.min(1.0, rgb[0]), Math.min(1.0, rgb[1]), Math.min(1.0, rgb[2])];
+  }
+
   function parseADL2Type2(arrayBuffer) {
     var dv = new DataView(arrayBuffer);
     var u8 = new Uint8Array(arrayBuffer);
@@ -420,7 +470,11 @@
         }
       }
     }
-    return { wavelengthsNm: t2.wl32, radiancePerNm: out };
+    var tSunOut = new Float32Array(t2.nspec);
+    for (var m = 0; m < t2.nspec; m++) {
+      tSunOut[m] = ws[0] * t2.tZen32[iss[0] * t2.nspec + m] + ws[1] * t2.tZen32[iss[1] * t2.nspec + m];
+    }
+    return { wavelengthsNm: t2.wl32, radiancePerNm: out, directSunTrans32: tSunOut };
   }
 
   function decodeDeltaRowsU16(buf, byteOffset, rows, cols) {
@@ -536,18 +590,61 @@
   var cacheT1 = {};
   var cacheT2 = {};
   var cacheDEM = {};
+  var adlManifestPromise = null;
 
-  function fetchGzipBinary(url, signal) {
+  function ensureADL2ManifestHashes(prefix) {
+    if (adlManifestPromise) return adlManifestPromise;
+    if (typeof fetch !== "function") return Promise.resolve({});
+    adlManifestPromise = fetch(prefix + "manifest.json")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var map = {};
+        var list = (j && j.profiles) || [];
+        for (var i = 0; i < list.length; i++) {
+          var p = list[i];
+          if (p.type1_file && p.type1_sha256) map[p.type1_file] = p.type1_sha256;
+          if (p.type2_file && p.type2_sha256) map[p.type2_file] = p.type2_sha256;
+        }
+        return map;
+      })
+      .catch(function () { return {}; });
+    return adlManifestPromise;
+  }
+
+  function verifySha256PrefixIfPossible(rawBuf, expectedPrefix, url) {
+    if (!expectedPrefix || typeof crypto === "undefined" || !crypto.subtle || typeof crypto.subtle.digest !== "function") {
+      return Promise.resolve(rawBuf);
+    }
+    var u8 = new Uint8Array(rawBuf);
+    // Si un proxy descomprimió el flujo en tránsito, omitir hash del comprimido:
+    if (u8.length >= 2 && !(u8[0] === 0x1f && u8[1] === 0x8b)) return Promise.resolve(rawBuf);
+    return crypto.subtle.digest("SHA-256", rawBuf).then(function (dig) {
+      var b = new Uint8Array(dig);
+      var hex = "";
+      for (var i = 0; i < 8; i++) hex += (b[i] < 16 ? "0" : "") + b[i].toString(16);
+      if (hex.slice(0, expectedPrefix.length) !== expectedPrefix) {
+        throw new Error("SHA-256 mismatch on " + url + " (" + hex + " vs " + expectedPrefix + ")");
+      }
+      return rawBuf;
+    });
+  }
+
+  function fetchGzipBinary(url, signal, expectedShaPrefix) {
     return fetch(url, { signal: signal }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status + " loading " + url);
       return r.arrayBuffer();
+    }).then(function (rawBuf) {
+      return verifySha256PrefixIfPossible(rawBuf, expectedShaPrefix, url);
     }).then(gunzipArrayBufferAsync);
   }
 
   function loadADL2Profile(profileId, baseUrl, signal) {
     if (cacheT1[profileId]) return Promise.resolve(cacheT1[profileId]);
     var prefix = baseUrl || "assets/adl2/";
-    return fetchGzipBinary(prefix + profileId + "_adl2.bin.gz", signal).then(function (buf) {
+    var fname = profileId + "_adl2.bin.gz";
+    return ensureADL2ManifestHashes(prefix).then(function (hashes) {
+      return fetchGzipBinary(prefix + fname, signal, hashes[fname]);
+    }).then(function (buf) {
       var parsed = parseADL2Type1(buf);
       cacheT1[profileId] = parsed;
       return parsed;
@@ -557,7 +654,10 @@
   function loadADL2Spectrometer(profileId, baseUrl, signal) {
     if (cacheT2[profileId]) return Promise.resolve(cacheT2[profileId]);
     var prefix = baseUrl || "assets/adl2/";
-    return fetchGzipBinary(prefix + profileId + "_spec32.bin.gz", signal).then(function (buf) {
+    var fname = profileId + "_spec32.bin.gz";
+    return ensureADL2ManifestHashes(prefix).then(function (hashes) {
+      return fetchGzipBinary(prefix + fname, signal, hashes[fname]);
+    }).then(function (buf) {
       var parsed = parseADL2Type2(buf);
       cacheT2[profileId] = parsed;
       return parsed;
@@ -599,6 +699,9 @@
     parseADL2Type2: parseADL2Type2,
     sampleADL2SkyXYZ: sampleADL2SkyXYZ,
     sampleADL2IrradianceXYZ: sampleADL2IrradianceXYZ,
+    sampleADL2SunTrans8: sampleADL2SunTrans8,
+    projectADL2Bands8ToRGB: projectADL2Bands8ToRGB,
+    sampleADL2SunTransRGB: sampleADL2SunTransRGB,
     querySpectrum32: querySpectrum32,
     parseADDMDem: parseADDMDem,
     sampleObserverHorizonRad: sampleObserverHorizonRad,
