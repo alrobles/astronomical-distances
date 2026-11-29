@@ -53,8 +53,9 @@ js/mercurio.js                  interfaz de mercurio.html
 js/renders.js                   comparador sincronizado de los 13 panoramas 360° y vídeos HPC
 assets/adl2/                    11 perfiles espectrales Tipo 1 (CIE XYZ) y Tipo 2 (32 bandas) (.bin.gz)
 assets/dem/                     7 paquetes topográficos reales R16UI + horizontes + albedos WebP
-assets/panos/                   13 panoramas 360° HDR Dual-WebP + miniaturas Hero WebP
-assets/renders/                 7 secuencias volumétricas WebM/MP4 y fotogramas PNG (KU HPC)
+assets/panos/                   13 panoramas 360° HDR Dual-WebP + miniaturas Hero WebP (web)
+assets/renders/                 7 secuencias volumétricas WebM/MP4 y fotogramas PNG (web)
+data/kuhpc_renders/             maestros locales descargados de KU HPC (.exr 16-bit + .png sin pérdida, gitignored)
 hpc/spectral_optics.py          óptica espectral de 41 bandas (380–780 nm) y bandas correlated-k
 hpc/spectral_db.py              generador de teselas ADL2 Tipo 1 y Tipo 2 con separación en μ_g
 hpc/tiff_range_reader.py        lector ligero de ventanas GeoTIFF en la nube vía HTTP Range
